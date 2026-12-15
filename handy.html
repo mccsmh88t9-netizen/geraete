@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f5d3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zuordnen">
+<link rel="manifest" href="manifest-handy.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Geräte zuordnen</title>
+<style>
+  :root { --gruen:#2f5d3a; --gruen-hell:#e8f0ea; --rand:#d5dbd6; --text:#1d2320; --grau:#6b746e; --rot:#b3261e; --gelb:#8a6100; --gelb-hell:#fff4d6; --bg:#f6f7f5; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--text); background:var(--bg); padding-bottom:calc(84px + env(safe-area-inset-bottom)); }
+  header { background:var(--gruen); color:#fff; padding:12px 16px calc(12px) ; position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:18px; }
+  header .sub { font-size:13px; opacity:.85; }
+  .tabs { display:flex; gap:6px; margin-top:10px; }
+  .tabs button { flex:1; font:inherit; font-size:15px; padding:9px; border-radius:8px; border:1px solid rgba(255,255,255,.4); background:transparent; color:#fff; }
+  .tabs button.aktiv { background:#fff; color:var(--gruen); font-weight:600; }
+  main { padding:14px; }
+  .ansicht { display:none; } .ansicht.aktiv { display:block; }
+  select, input { font:inherit; font-size:17px; width:100%; padding:12px; border:1px solid var(--rand); border-radius:10px; background:#fff; color:var(--text); }
+  .fzinfo { font-size:14px; color:var(--grau); margin:8px 2px 12px; }
+  .liste { background:#fff; border:1px solid var(--rand); border-radius:12px; overflow:hidden; }
+  .geraet { display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid #eef0ee; }
+  .geraet:last-child { border-bottom:0; }
+  .geraet .txt { flex:1; min-width:0; }
+  .geraet .inv { font-weight:700; }
+  .geraet .det { font-size:13px; color:var(--grau); overflow:hidden; text-overflow:ellipsis; }
+  .geraet .wo { font-size:13px; color:var(--gruen); }
+  .geraet.neu { background:#f3f8f4; }
+  .knopf { font:inherit; font-size:15px; padding:10px 14px; border-radius:10px; border:1px solid var(--gruen); background:#fff; color:var(--gruen); white-space:nowrap; }
+  .knopf.voll { background:var(--gruen); color:#fff; }
+  .knopf.breit { width:100%; padding:14px; font-size:17px; margin-top:12px; }
+  .leer { padding:16px; color:var(--grau); text-align:center; }
+  .marke { white-space:nowrap; font-size:12px; padding:1px 7px; border-radius:9px; background:var(--gelb-hell); color:var(--gelb); }
+  .fuss { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--rand); padding:10px 14px calc(10px + env(safe-area-inset-bottom)); display:flex; gap:10px; align-items:center; }
+  .fuss .zahl { flex:1; font-size:14px; color:var(--grau); }
+  .fuss .zahl b { color:var(--text); font-size:16px; }
+  .blatt { position:fixed; inset:0; background:rgba(0,0,0,.4); display:none; z-index:10; align-items:flex-end; }
+  .blatt.offen { display:flex; }
+  .blatt .inhalt { background:#fff; width:100%; max-height:85vh; overflow:auto; border-radius:16px 16px 0 0; padding:16px 14px calc(16px + env(safe-area-inset-bottom)); }
+  .blatt h3 { margin:0 0 4px; font-size:17px; }
+  .blatt .ziel { display:block; width:100%; text-align:left; font:inherit; font-size:16px; padding:14px; margin-top:8px; border:1px solid var(--rand); border-radius:10px; background:#fff; color:var(--text); }
+  .blatt .ziel.jetzt { border-color:var(--gruen); background:var(--gruen-hell); }
+  .blatt .ziel small { color:var(--grau); }
+  .protokoll div { padding:10px 14px; border-bottom:1px solid #eef0ee; font-size:14px; }
+  .hinweis { font-size:13px; color:var(--grau); margin:10px 2px; }
+  #toast { position:fixed; left:50%; bottom:calc(96px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#222; color:#fff; padding:9px 16px; border-radius:8px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; z-index:20; }
+  #toast.zeigen { opacity:1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Geräte zuordnen</h1>
+  <div class="sub" id="kopfInfo"></div>
+  <div class="tabs">
+    <button data-v="fahrzeug" class="aktiv">Fahrzeug</button>
+    <button data-v="suche">Gerät suchen</button>
+    <button data-v="protokoll">Änderungen</button>
+  </div>
+</header>
+
+<main>
+  <div id="keineDaten" style="display:none">
+    <p>Diese Seite enthält noch keinen Gerätebestand.</p>
+    <p class="hinweis">Lade die Bestandsdatei (.json), die du aus dem Büro bekommen hast.</p>
+    <button class="knopf voll breit" onclick="document.getElementById('bestandDatei').click()">Bestandsdatei laden</button>
+    <input type="file" id="bestandDatei" accept=".json,application/json" hidden>
+  </div>
+
+  <section class="ansicht aktiv" id="fahrzeug">
+    <select id="fzWahl"></select>
+    <div class="fzinfo" id="fzInfo"></div>
+    <div class="liste" id="fzListe"></div>
+    <button class="knopf voll breit" onclick="holenOeffnen()">+ Gerät auf dieses Fahrzeug holen</button>
+  </section>
+
+  <section class="ansicht" id="suche">
+    <input id="suchFeld" type="search" placeholder="Inventar-Nr., Gerät, Modell …" autocomplete="off">
+    <p class="hinweis">Tippe auf ein Gerät, um es einem Fahrzeug zuzuordnen.</p>
+    <div class="liste" id="suchListe"></div>
+  </section>
+
+  <section class="ansicht" id="protokoll">
+    <div class="liste protokoll" id="protListe"></div>
+    <p class="hinweis">Gesendet wird immer der aktuelle Stand aller deiner Änderungen. Doppeltes Senden schadet nicht.</p>
+    <button class="knopf breit" onclick="neuerBestand()">Neuen Bestand vom Büro laden</button>
+    <button class="knopf breit" onclick="zuruecksetzen()">Alle Änderungen verwerfen</button>
+  </section>
+</main>
+
+<div class="fuss">
+  <div class="zahl"><b id="anzAenderungen">0</b> Änderungen</div>
+  <button class="knopf voll" onclick="senden()">An Büro senden</button>
+</div>
+
+<div class="blatt" id="blattZiel" onclick="if(event.target===this)schliessen()">
+  <div class="inhalt">
+    <h3 id="zielTitel"></h3>
+    <div class="hinweis" id="zielInfo"></div>
+    <div id="zielListe"></div>
+    <button class="knopf breit" onclick="schliessen()">Abbrechen</button>
+  </div>
+</div>
+
+<div class="blatt" id="blattHolen" onclick="if(event.target===this)schliessen()">
+  <div class="inhalt">
+    <h3 id="holenTitel"></h3>
+    <input id="holenSuche" type="search" placeholder="Gerät suchen …" autocomplete="off" style="margin:8px 0">
+    <div class="liste" id="holenListe"></div>
+    <button class="knopf breit" onclick="schliessen()">Fertig</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+let BESTAND = /*__DATEN__*/null;
+const LAGER = "lager";
+let zustand;
+
+function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function toast(t){ const el=document.getElementById("toast"); el.textContent=t; el.classList.add("zeigen"); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove("zeigen"),2200); }
+function schluessel(){ return "baumpflege-handy-" + BESTAND.stand; }
+
+function start(){
+  let gespeichert = null;
+  try { gespeichert = JSON.parse(localStorage.getItem("baumpflege-handy-bestand")); } catch(e){}
+  if (gespeichert && (!BESTAND || gespeichert.erstellt > BESTAND.erstellt)) BESTAND = gespeichert;
+  if (!BESTAND) {
+    document.getElementById("keineDaten").style.display = "";
+    document.querySelectorAll(".ansicht,.fuss,.tabs").forEach(e => e.style.display = "none");
+    return;
+  }
+  try { zustand = JSON.parse(localStorage.getItem(schluessel())); } catch(e){}
+  if (!zustand) zustand = { name: "", fz: "", zuordnung: {}, protokoll: [] };
+  if (!zustand.name) {
+    const n = prompt("Dein Name (erscheint in der Rückmeldung ans Büro):", "");
+    zustand.name = (n || "").trim() || "Kollege";
+  }
+  merken();
+  const wahl = document.getElementById("fzWahl");
+  wahl.innerHTML = fahrzeuge().map(f => `<option value="${esc(f.id)}">${esc(f.kennzeichen)}${f.bezeichnung ? " – " + esc(f.bezeichnung) : ""}</option>`).join("");
+  if (zustand.fz) wahl.value = zustand.fz;
+  wahl.onchange = () => { zustand.fz = wahl.value; merken(); zeigen(); };
+  zeigen();
+}
+function merken(){ localStorage.setItem(schluessel(), JSON.stringify(zustand)); }
+
+function fahrzeuge(){
+  return [...BESTAND.fahrzeuge].sort((a,b)=>a.kennzeichen.localeCompare(b.kennzeichen,"de"))
+    .concat([{ id: LAGER, kennzeichen: "Lager / Werkstatt", bezeichnung: "" }]);
+}
+function fzName(id){ if (!id || id === LAGER) return "Lager / Werkstatt"; const f = BESTAND.fahrzeuge.find(x => x.id === id); return f ? f.kennzeichen : "Lager / Werkstatt"; }
+function ursprung(m){ return m.fahrzeugId || LAGER; }
+function aktuell(m){ return zustand.zuordnung[m.id] || ursprung(m); }
+function sortiert(l){ return l.sort((a,b)=>a.kategorie.localeCompare(b.kategorie,"de") || a.inventar.localeCompare(b.inventar,"de",{numeric:true})); }
+function nettoAenderungen(){
+  return BESTAND.maschinen.filter(m => zustand.zuordnung[m.id] && zustand.zuordnung[m.id] !== ursprung(m));
+}
+function zeile(m, knopf){
+  const neu = aktuell(m) !== ursprung(m);
+  const st = m.status && m.status !== "Einsatzbereit" ? ` <span class="marke">${esc(m.status)}</span>` : "";
+  return `<div class="geraet ${neu ? "neu" : ""}">
+    <div class="txt"><div><span class="inv">${esc(m.inventar)}</span> · ${esc(m.kategorie)}${st}</div>
+    <div class="det">${esc([m.hersteller, m.modell].filter(Boolean).join(" "))}</div>
+    ${knopf.wo ? `<div class="wo">${esc(fzName(aktuell(m)))}${neu ? " (neu)" : ""}</div>` : ""}</div>
+    <button class="knopf ${knopf.voll ? "voll" : ""}" onclick="${knopf.aktion}('${esc(m.id)}')">${knopf.text}</button></div>`;
+}
+
+function zeigen(){
+  const fzId = document.getElementById("fzWahl").value;
+  const fz = fahrzeuge().find(f => f.id === fzId);
+  document.getElementById("kopfInfo").textContent = `${zustand.name} · Bestand vom ${new Date(BESTAND.erstellt).toLocaleDateString("de-DE")}`;
+  const ms = sortiert(BESTAND.maschinen.filter(m => aktuell(m) === fzId));
+  document.getElementById("fzInfo").textContent = [fz && fz.fahrer, ms.length + " Geräte"].filter(Boolean).join(" · ");
+  document.getElementById("fzListe").innerHTML = ms.map(m => zeile(m, { text: "umsetzen", aktion: "zielOeffnen" })).join("") || `<div class="leer">Keine Geräte auf diesem Fahrzeug.</div>`;
+  suchen();
+  const netto = nettoAenderungen();
+  document.getElementById("anzAenderungen").textContent = netto.length;
+  document.getElementById("protListe").innerHTML = netto.map(m =>
+    `<div><b>${esc(m.inventar)}</b> ${esc(m.kategorie)}<br>${esc(fzName(ursprung(m)))} → <b>${esc(fzName(aktuell(m)))}</b></div>`).join("")
+    || `<div class="leer">Noch keine Änderungen.</div>`;
+}
+
+function treffer(q){
+  q = q.trim().toLowerCase();
+  return sortiert(BESTAND.maschinen.filter(m => !q || [m.inventar, m.kategorie, m.hersteller, m.modell, m.seriennr].join(" ").toLowerCase().includes(q)));
+}
+function suchen(){
+  const l = treffer(document.getElementById("suchFeld").value);
+  document.getElementById("suchListe").innerHTML = l.map(m => zeile(m, { text: "zuordnen", aktion: "zielOeffnen", wo: true })).join("") || `<div class="leer">Nichts gefunden.</div>`;
+}
+document.getElementById("suchFeld").addEventListener("input", suchen);
+
+function zielOeffnen(mid){
+  const m = BESTAND.maschinen.find(x => x.id === mid);
+  document.getElementById("zielTitel").textContent = `${m.inventar} · ${m.kategorie}`;
+  document.getElementById("zielInfo").textContent = "Wohin kommt das Gerät?";
+  document.getElementById("zielListe").innerHTML = fahrzeuge().map(f =>
+    `<button class="ziel ${aktuell(m) === f.id ? "jetzt" : ""}" onclick="setzen('${esc(mid)}','${esc(f.id)}')">${esc(f.kennzeichen)}${f.bezeichnung ? ` <small>${esc(f.bezeichnung)}</small>` : ""}${aktuell(m) === f.id ? " <small>(aktuell)</small>" : ""}</button>`).join("");
+  document.getElementById("blattZiel").classList.add("offen");
+}
+function setzen(mid, ziel){
+  const m = BESTAND.maschinen.find(x => x.id === mid);
+  if (aktuell(m) !== ziel) {
+    if (ziel === ursprung(m)) delete zustand.zuordnung[mid]; else zustand.zuordnung[mid] = ziel;
+    zustand.zeiten = zustand.zeiten || {};
+    zustand.zeiten[mid] = new Date().toISOString();
+    merken(); toast(`${m.inventar} → ${fzName(ziel)}`);
+  }
+  document.getElementById("blattZiel").classList.remove("offen");
+  zeigen(); holenListe();
+}
+
+function holenOeffnen(){
+  const fzId = document.getElementById("fzWahl").value;
+  document.getElementById("holenTitel").textContent = "Gerät holen auf " + fzName(fzId);
+  document.getElementById("holenSuche").value = "";
+  holenListe();
+  document.getElementById("blattHolen").classList.add("offen");
+}
+function holenListe(){
+  const fzId = document.getElementById("fzWahl").value;
+  const l = treffer(document.getElementById("holenSuche").value).filter(m => aktuell(m) !== fzId);
+  document.getElementById("holenListe").innerHTML = l.map(m => zeile(m, { text: "holen", aktion: "holen", voll: true, wo: true })).join("") || `<div class="leer">Keine weiteren Geräte.</div>`;
+}
+function holen(mid){ setzen(mid, document.getElementById("fzWahl").value); }
+document.getElementById("holenSuche").addEventListener("input", holenListe);
+function schliessen(){ document.querySelectorAll(".blatt").forEach(b => b.classList.remove("offen")); }
+
+async function senden(){
+  const netto = nettoAenderungen();
+  if (!netto.length) { toast("Keine Änderungen zum Senden"); return; }
+  const z = zustand.zeiten || {};
+  const inhalt = {
+    format: "baumpflege-zuordnung", version: 1, stand: BESTAND.stand, wer: zustand.name, gesendet: new Date().toISOString(),
+    aenderungen: netto.map(m => ({ maschineId: m.id, inventar: m.inventar, kategorie: m.kategorie, von: ursprung(m), nach: aktuell(m), vonName: fzName(ursprung(m)), nachName: fzName(aktuell(m)), zeit: z[m.id] || new Date().toISOString() }))
+  };
+  const d = new Date(), p = n => String(n).padStart(2, "0");
+  const name = `Zuordnung_${zustand.name.replace(/[^\wäöüÄÖÜß-]+/g, "_")}_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.json`;
+  const datei = new File([JSON.stringify(inhalt, null, 2)], name, { type: "application/json" });
+  const text = `Gerätezuordnung von ${zustand.name}: ${netto.length} Änderung(en)`;
+  if (navigator.canShare && navigator.canShare({ files: [datei] })) {
+    try { await navigator.share({ files: [datei], title: text, text }); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(datei); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  toast("Datei gespeichert – bitte ans Büro schicken");
+}
+function zuruecksetzen(){
+  if (!confirm("Alle deine Änderungen verwerfen?")) return;
+  zustand.zuordnung = {}; zustand.zeiten = {}; merken(); zeigen(); toast("Änderungen verworfen");
+}
+
+function neuerBestand(){
+  if (nettoAenderungen().length && !confirm("Du hast noch Änderungen. Hast du sie schon ans Büro gesendet?\n\nOK = trotzdem neuen Bestand laden")) return;
+  document.getElementById("bestandDatei").click();
+}
+document.getElementById("bestandDatei").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.maschinen) || !Array.isArray(d.fahrzeuge)) throw new Error("Keine Bestandsdatei");
+    const b = { stand: d.stand || ("s" + Date.now()), erstellt: d.erstellt || d.gesichert || new Date().toISOString(), firma: d.firma || "",
+      fahrzeuge: d.fahrzeuge, maschinen: d.maschinen.filter(m => m.status !== "Ausgemustert") };
+    localStorage.setItem("baumpflege-handy-bestand", JSON.stringify(b));
+    location.reload();
+  } catch (err) { alert("Datei konnte nicht gelesen werden: " + err.message); }
+});
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("aktiv", x === b));
+  document.querySelectorAll(".ansicht").forEach(s => s.classList.toggle("aktiv", s.id === b.dataset.v));
+});
+start();
+if (/^https?:$/.test(location.protocol) && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+</script>
+</body>
+</html>

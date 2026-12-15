@@ -1,0 +1,22 @@
+GERÄTEVERWALTUNG BAUMPFLEGE – AUF DIE EIGENE WEBSEITE STELLEN
+
+1. Den ganzen Inhalt dieses Ordners in einen Unterordner eures Webspace hochladen,
+   z. B. per FTP nach /geraete/  ->  https://www.eure-firma.de/geraete/
+   Wichtig: Die Adresse muss mit https:// beginnen.
+
+2. Büro / du:   https://www.eure-firma.de/geraete/
+   Kollegen:    https://www.eure-firma.de/geraete/handy.html
+
+3. Auf dem iPhone in Safari öffnen -> Teilen-Knopf -> "Zum Home-Bildschirm".
+   Dann läuft die Seite wie eine App, funktioniert auch ohne Netz
+   und Safari löscht die Daten nicht nach 7 Tagen.
+
+ABLAUF MIT DEN KOLLEGEN
+- Büro: Export & Sicherung -> "Bestand an Kollegen senden" (z. B. per WhatsApp)
+- Kollege: handy.html öffnen -> "Bestandsdatei laden" -> Datei aus WhatsApp/Dateien wählen
+- Kollege ordnet zu -> "An Büro senden"
+- Büro: "Rückmeldungen der Kollegen einlesen"
+
+DATEN
+Die Daten liegen nur auf dem jeweiligen Gerät, nicht auf dem Webserver.
+Regelmäßig unter "Export & Sicherung" eine Sicherung speichern.
