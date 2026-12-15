@@ -1,13 +1,10 @@
-GERÄTEVERWALTUNG BAUMPFLEGE – AUF DIE EIGENE WEBSEITE STELLEN
+GERÄTEVERWALTUNG BAUMPFLEGE
 
-1. Den ganzen Inhalt dieses Ordners in einen Unterordner eures Webspace hochladen,
-   z. B. per FTP nach /geraete/  ->  https://www.eure-firma.de/geraete/
-   Wichtig: Die Adresse muss mit https:// beginnen.
+1. Adressen (GitHub Pages):
+   Büro / du:   https://mccsmh88t9-netizen.github.io/geraete/
+   Kollegen:    https://mccsmh88t9-netizen.github.io/geraete/handy.html
 
-2. Büro / du:   https://www.eure-firma.de/geraete/
-   Kollegen:    https://www.eure-firma.de/geraete/handy.html
-
-3. Auf dem iPhone in Safari öffnen -> Teilen-Knopf -> "Zum Home-Bildschirm".
+2. Auf dem iPhone in Safari öffnen -> Teilen-Knopf -> "Zum Home-Bildschirm".
    Dann läuft die Seite wie eine App, funktioniert auch ohne Netz
    und Safari löscht die Daten nicht nach 7 Tagen.
 
