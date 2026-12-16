@@ -9,10 +9,21 @@ GERÄTEVERWALTUNG BAUMPFLEGE
    und Safari löscht die Daten nicht nach 7 Tagen.
 
 ABLAUF MIT DEN KOLLEGEN
+- Büro: Fahrzeuge anlegen (Kürzel z. B. F1, sonst automatisch aus dem Kennzeichen)
 - Büro: Export & Sicherung -> "Bestand an Kollegen senden" (z. B. per WhatsApp)
 - Kollege: handy.html öffnen -> "Bestandsdatei laden" -> Datei aus WhatsApp/Dateien wählen
-- Kollege ordnet zu -> "An Büro senden"
+- Kollege: Fahrzeug wählen -> "+ Maschine erfassen" -> Gerät antippen, Daten eintragen
+  Die Inventar-Nr. entsteht automatisch: Fahrzeugkürzel-Gerätekürzel-Nummer, z. B. F1-MS-01
+  Sie bleibt fest am Gerät, auch wenn es später auf ein anderes Fahrzeug kommt.
+- Kollege: "An Büro senden"
 - Büro: "Rückmeldungen der Kollegen einlesen"
+
+GERÄTEKÜRZEL
+MS Motorsäge, TH Top-Handle, HE Hochentaster, LB Laubbläser, LS Laubsauger,
+HS Heckenschere, FS Freischneider, SE Motorsense, AS Astschere, HA Häcksler,
+SF Stubbenfräse, SW Seilwinde, SP Spalter, TS Trennschleifer, SG Stromerzeuger,
+AK Akku/Ladegerät, PSA Kletterausrüstung, RG Rigging, SO Sonstiges
+Lager/Werkstatt hat das Kürzel LA.
 
 DATEN
 Die Daten liegen nur auf dem jeweiligen Gerät, nicht auf dem Webserver.

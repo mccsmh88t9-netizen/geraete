@@ -165,7 +165,7 @@
     </div>
     <div class="karte tabelle-wrap" style="padding:0">
       <table>
-        <thead><tr><th>Kennzeichen</th><th>Bezeichnung</th><th>Typ</th><th>Kolonne / Fahrer</th><th>TÜV (HU)</th><th>Maschinen</th><th>Notiz</th><th></th></tr></thead>
+        <thead><tr><th>Kennzeichen</th><th>Kürzel</th><th>Bezeichnung</th><th>Typ</th><th>Kolonne / Fahrer</th><th>TÜV (HU)</th><th>Maschinen</th><th>Notiz</th><th></th></tr></thead>
         <tbody id="fahrzeugTabelle"></tbody>
       </table>
     </div>
@@ -231,7 +231,7 @@
   <form method="dialog" id="formMaschine">
     <h3 id="dlgMaschineTitel">Maschine erfassen</h3>
     <div class="raster">
-      <label>Inventar-Nr. *<input name="inventar" required></label>
+      <label>Inventar-Nr. (leer = automatisch)<input name="inventar" autocomplete="off"></label>
       <label>Gerät *<select name="kategorie" required></select></label>
       <label>Hersteller<input name="hersteller" list="herstellerListe"></label>
       <label>Modell<input name="modell"></label>
@@ -264,6 +264,7 @@
     <h3 id="dlgFahrzeugTitel">Fahrzeug anlegen</h3>
     <div class="raster">
       <label>Kennzeichen *<input name="kennzeichen" required placeholder="z. B. H-BP 123"></label>
+      <label>Kürzel für Inventar-Nr.<input name="kuerzel" maxlength="6" placeholder="z. B. F1 – leer = automatisch" style="text-transform:uppercase"></label>
       <label>Bezeichnung<input name="bezeichnung" placeholder="z. B. Kolonne 1, Pritsche"></label>
       <label>Typ<select name="typ">
         <option>Pritsche</option><option>Kipper</option><option>Transporter</option><option>Hubarbeitsbühne</option>
@@ -308,6 +309,39 @@ const KATEGORIEN = [
   "Seilwinde / Forstwinde", "Spalter", "Trennschleifer", "Stromerzeuger", "Akku / Ladegerät",
   "Kletterausrüstung (PSA)", "Abseil- / Rigging-Material", "Sonstiges"
 ];
+const KAT_KUERZEL = {
+  "Motorsäge": "MS", "Top-Handle-Säge (Kletter-Säge)": "TH", "Hochentaster": "HE", "Laubbläser": "LB", "Laubsauger": "LS",
+  "Heckenschere": "HS", "Freischneider": "FS", "Motorsense": "SE", "Astschere (Akku)": "AS", "Häcksler": "HA", "Stubbenfräse": "SF",
+  "Seilwinde / Forstwinde": "SW", "Spalter": "SP", "Trennschleifer": "TS", "Stromerzeuger": "SG", "Akku / Ladegerät": "AK",
+  "Kletterausrüstung (PSA)": "PSA", "Abseil- / Rigging-Material": "RG", "Sonstiges": "SO"
+};
+function katKuerzel(k) { return KAT_KUERZEL[k] || String(k || "").toUpperCase().replace(/[^A-ZÄÖÜ]/g, "").slice(0, 2) || "SO"; }
+function kuerzelAbleiten(kz) {
+  const teile = String(kz || "").toUpperCase().split(/[\s-]+/).map(t => t.replace(/[^A-Z0-9ÄÖÜ]/g, "")).filter(Boolean);
+  return (teile[teile.length - 1] || "F").slice(0, 6);
+}
+function fzKuerzel(fid) {
+  if (!fid || fid === LAGER) return "LA";
+  const f = daten.fahrzeuge.find(x => x.id === fid);
+  return f ? (f.kuerzel || kuerzelAbleiten(f.kennzeichen)) : "LA";
+}
+function freiesKuerzel(wunsch, ohneId) {
+  const belegt = new Set(daten.fahrzeuge.filter(f => f.id !== ohneId && f.kuerzel).map(f => f.kuerzel));
+  belegt.add("LA");
+  if (!belegt.has(wunsch)) return wunsch;
+  for (let i = 2; ; i++) if (!belegt.has(wunsch + i)) return wunsch + i;
+}
+function naechsteInventar(fid, kategorie, ohneId) {
+  const pre = `${fzKuerzel(fid)}-${katKuerzel(kategorie)}-`;
+  let max = 0;
+  for (const m of daten.maschinen) {
+    if (m.id === ohneId) continue;
+    const i = String(m.inventar || "").toUpperCase();
+    if (i.startsWith(pre)) { const n = parseInt(i.slice(pre.length), 10); if (n > max) max = n; }
+  }
+  return pre + String(max + 1).padStart(2, "0");
+}
+function inventarFrei(inv, ohneId) { return !daten.maschinen.some(x => x.id !== ohneId && String(x.inventar).toLowerCase() === String(inv).toLowerCase()); }
 const ANTRIEBE = ["Benzin (2-Takt)", "Benzin (4-Takt)", "Akku", "Elektro (230 V)", "Diesel", "Hydraulik", "Ohne Motor"];
 const STATUS = ["Einsatzbereit", "In Reparatur", "Defekt", "Ausgemustert"];
 
@@ -323,7 +357,10 @@ function laden() {
   try { const d = JSON.parse(localStorage.getItem(SPEICHER)); if (d && d.maschinen) return Object.assign(leer(), d); } catch (e) {}
   return leer();
 }
-function speichern() { localStorage.setItem(SPEICHER, JSON.stringify(daten)); alles(); }
+function kuerzelErgaenzen() {
+  for (const f of daten.fahrzeuge) if (!f.kuerzel) f.kuerzel = freiesKuerzel(kuerzelAbleiten(f.kennzeichen), f.id);
+}
+function speichern() { kuerzelErgaenzen(); localStorage.setItem(SPEICHER, JSON.stringify(daten)); alles(); }
 function id() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 function toast(t) { const el = document.getElementById("toast"); el.textContent = t; el.classList.add("zeigen"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("zeigen"), 2200); }
@@ -407,7 +444,7 @@ function zeigeUebersicht() {
         <span style="text-align:right">${marke}<br><button class="klein" onclick="umsetzenDialog('${m.id}')">umsetzen</button> <button class="klein" onclick="maschineDialog('${m.id}')">bearbeiten</button></span></li>`;
     }).join("") + "</ul>" : `<div class="leer">Keine Maschinen zugeordnet.</div>`;
     return `<div class="fz">
-      <div class="fz-kopf"><div class="kz">${esc(f.kennzeichen)}</div><div class="info">${info || "&nbsp;"} · ${ms.length} Geräte</div>${(t => t ? `<div style="margin-top:4px"><span class="marke ${t.klasse}">${esc(t.text)}</span></div>` : "")(tuevStatus(f))}</div>
+      <div class="fz-kopf"><div class="kz">${esc(f.kennzeichen)} <small class="hinweis">· Kürzel ${esc(fzKuerzel(f.id))}</small></div><div class="info">${info || "&nbsp;"} · ${ms.length} Geräte</div>${(t => t ? `<div style="margin-top:4px"><span class="marke ${t.klasse}">${esc(t.text)}</span></div>` : "")(tuevStatus(f))}</div>
       ${liste}
       <div class="fz-fuss">
         <button class="klein" onclick="maschineDialog(null,'${f.id}')">+ Maschine hierauf</button>
@@ -448,11 +485,11 @@ function zeigeMaschinen() {
 
 function zeigeFahrzeuge() {
   document.getElementById("fahrzeugTabelle").innerHTML = fahrzeugeMitLager().filter(f => f.id !== LAGER).map(f => `<tr>
-    <td><b>${esc(f.kennzeichen)}</b></td><td>${esc(f.bezeichnung)}</td><td>${esc(f.typ)}</td><td>${esc(f.fahrer)}</td>
+    <td><b>${esc(f.kennzeichen)}</b></td><td>${esc(fzKuerzel(f.id))}</td><td>${esc(f.bezeichnung)}</td><td>${esc(f.typ)}</td><td>${esc(f.fahrer)}</td>
     <td>${(t => t ? `<span class="marke ${t.klasse}">${esc(t.text.replace("TÜV ", ""))}</span>` : "")(tuevStatus(f))}</td>
     <td>${maschinenVon(f.id).filter(m => m.status !== "Ausgemustert").length}</td><td>${esc(f.notiz)}</td>
     <td><button class="klein" onclick="fahrzeugDialog('${f.id}')">bearbeiten</button></td></tr>`).join("")
-    || `<tr><td colspan="8" class="hinweis">Noch keine Fahrzeuge angelegt.</td></tr>`;
+    || `<tr><td colspan="9" class="hinweis">Noch keine Fahrzeuge angelegt.</td></tr>`;
 }
 
 /* ---------- Dialoge ---------- */
@@ -474,12 +511,18 @@ function maschineDialog(mid, vorFz) {
     f.status.value = "Einsatzbereit";
   }
   f.dataset.mid = mid || "";
+  invVorschlag();
   dlg.showModal();
 }
+function invVorschlag() {
+  const f = document.getElementById("formMaschine");
+  f.inventar.placeholder = "automatisch: " + naechsteInventar(f.fahrzeugId.value, f.kategorie.value, f.dataset.mid);
+}
+["kategorie", "fahrzeugId"].forEach(n => document.getElementById("formMaschine")[n].addEventListener("change", invVorschlag));
 document.getElementById("formMaschine").addEventListener("submit", e => {
   const f = e.target, mid = f.dataset.mid;
-  const inv = f.inventar.value.trim();
-  if (daten.maschinen.some(x => x.inventar.toLowerCase() === inv.toLowerCase() && x.id !== mid)) {
+  const inv = f.inventar.value.trim().toUpperCase() || naechsteInventar(f.fahrzeugId.value, f.kategorie.value, mid);
+  if (!inventarFrei(inv, mid)) {
     e.preventDefault(); alert(`Die Inventar-Nr. „${inv}“ ist schon vergeben.`); return;
   }
   const m = mid ? daten.maschinen.find(x => x.id === mid) : { id: id(), erstellt: new Date().toISOString() };
@@ -503,7 +546,7 @@ function fahrzeugDialog(fid) {
   f.reset();
   document.getElementById("dlgFahrzeugTitel").textContent = fz ? "Fahrzeug bearbeiten" : "Fahrzeug anlegen";
   document.getElementById("btnFahrzeugLoeschen").style.display = fz ? "" : "none";
-  if (fz) for (const k of ["kennzeichen","bezeichnung","typ","fahrer","tuev","notiz"]) f[k].value = fz[k] || "";
+  if (fz) for (const k of ["kennzeichen","kuerzel","bezeichnung","typ","fahrer","tuev","notiz"]) f[k].value = fz[k] || "";
   f.dataset.fid = fid || "";
   dlg.showModal();
 }
@@ -513,8 +556,15 @@ document.getElementById("formFahrzeug").addEventListener("submit", e => {
   if (daten.fahrzeuge.some(x => x.kennzeichen.toUpperCase() === kz && x.id !== fid)) {
     e.preventDefault(); alert(`Das Kennzeichen „${kz}“ gibt es schon.`); return;
   }
+  const kue = f.kuerzel.value.trim().toUpperCase().replace(/[^A-Z0-9ÄÖÜ]/g, "");
+  if (kue && (kue === "LA" || daten.fahrzeuge.some(x => x.kuerzel === kue && x.id !== fid))) {
+    e.preventDefault(); alert(`Das Kürzel „${kue}“ ist schon vergeben.`); return;
+  }
   const fz = fid ? daten.fahrzeuge.find(x => x.id === fid) : { id: id() };
+  if (fid && fz.kuerzel && kue && kue !== fz.kuerzel && daten.maschinen.some(m => m.fahrzeugId === fid))
+    alert("Hinweis: Vorhandene Inventar-Nummern bleiben unverändert. Das neue Kürzel gilt für neu erfasste Geräte.");
   fz.kennzeichen = kz;
+  fz.kuerzel = kue || freiesKuerzel(kuerzelAbleiten(kz), fz.id);
   for (const k of ["bezeichnung","typ","fahrer","tuev","notiz"]) fz[k] = f[k].value.trim();
   if (!fid) daten.fahrzeuge.push(fz);
   speichern(); toast("Fahrzeug gespeichert");
@@ -605,25 +655,25 @@ function drucken(nurFz) {
 function bestandDaten() {
   return {
     format: "baumpflege-bestand", stand: "s" + Date.now().toString(36), erstellt: new Date().toISOString(), firma: daten.firma,
-    fahrzeuge: daten.fahrzeuge.map(f => ({ id: f.id, kennzeichen: f.kennzeichen, bezeichnung: f.bezeichnung, fahrer: f.fahrer })),
+    fahrzeuge: daten.fahrzeuge.map(f => ({ id: f.id, kennzeichen: f.kennzeichen, kuerzel: fzKuerzel(f.id), bezeichnung: f.bezeichnung, fahrer: f.fahrer })),
     maschinen: daten.maschinen.filter(m => m.status !== "Ausgemustert").map(m => ({
       id: m.id, inventar: m.inventar, kategorie: m.kategorie, hersteller: m.hersteller, modell: m.modell,
       seriennr: m.seriennr, status: m.status, fahrzeugId: m.fahrzeugId || LAGER }))
   };
 }
 async function bestandSenden() {
-  if (!daten.fahrzeuge.length || !daten.maschinen.length) { alert("Bitte zuerst Fahrzeuge und Maschinen erfassen."); return; }
+  if (!daten.fahrzeuge.length) { alert("Bitte zuerst die Fahrzeuge anlegen."); return; }
   const name = `Bestand_Geraete_${stempel()}.json`;
   const file = new File([JSON.stringify(bestandDaten())], name, { type: "application/json" });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: "Gerätebestand", text: "Gerätebestand zum Zuordnen – in der Handy-Seite unter „Bestandsdatei laden“ öffnen." }); return; }
+    try { await navigator.share({ files: [file], title: "Gerätebestand", text: "Gerätebestand – in der Handy-Seite unter „Bestandsdatei laden“ öffnen." }); return; }
     catch (e) { if (e.name === "AbortError") return; }
   }
   datei(name, JSON.stringify(bestandDaten()), "application/json");
   toast("Bestandsdatei gespeichert");
 }
 function handyErzeugen() {
-  if (!daten.fahrzeuge.length || !daten.maschinen.length) { alert("Bitte zuerst Fahrzeuge und Maschinen erfassen."); return; }
+  if (!daten.fahrzeuge.length) { alert("Bitte zuerst die Fahrzeuge anlegen."); return; }
   const bestand = bestandDaten();
   const vorlage = JSON.parse(document.getElementById("handyVorlage").textContent);
   const json = JSON.stringify(bestand).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
@@ -634,15 +684,28 @@ function handyErzeugen() {
 
 document.getElementById("rueckDatei").addEventListener("change", async e => {
   const dateien = [...e.target.files]; e.target.value = "";
-  const alle = [];
+  const alle = [], neue = [];
   for (const f of dateien) {
     try {
       const d = JSON.parse(await f.text());
       if (d.format !== "baumpflege-zuordnung" || !Array.isArray(d.aenderungen)) throw new Error("keine Rückmeldedatei");
       d.aenderungen.forEach(a => alle.push({ ...a, wer: d.wer || "Kollege" }));
+      (d.neu || []).forEach(n => neue.push({ ...n, wer: d.wer || "Kollege" }));
     } catch (err) { alert(`${f.name}: ${err.message}`); }
   }
-  if (!alle.length) return;
+  if (!alle.length && !neue.length) { alert("Die Datei enthält keine Änderungen."); return; }
+
+  // 1. Neu erfasste Maschinen (je ID nur einmal, bereits übernommene überspringen)
+  const neuPlan = [], schonDa = [], umbenannt = [];
+  const gesehen = new Set();
+  neue.sort((a, b) => (a.erfasst || "").localeCompare(b.erfasst || ""));
+  for (const n of neue) {
+    if (!n.id || gesehen.has(n.id)) continue;
+    gesehen.add(n.id);
+    if (daten.maschinen.some(m => m.id === n.id)) { schonDa.push(n); continue; }
+    neuPlan.push(n);
+  }
+  // 2. Umsetzungen vorhandener Maschinen
   alle.sort((a, b) => (a.zeit || "").localeCompare(b.zeit || ""));
   const plan = [], unbekannt = [], konflikt = [];
   for (const a of alle) {
@@ -653,21 +716,57 @@ document.getElementById("rueckDatei").addEventListener("change", async e => {
     if (m.geaendert && a.zeit && m.geaendert > a.zeit && (m.fahrzeugId || LAGER) !== a.von) { konflikt.push(a); continue; }
     plan.push({ a, m, nach });
   }
-  // je Maschine zählt die jüngste Meldung
+  // schon übernommene Neuerfassungen, die der Kollege danach umgesetzt hat
+  for (const n of schonDa) {
+    const m = daten.maschinen.find(x => x.id === n.id);
+    const nach = n.fahrzeugId === LAGER || daten.fahrzeuge.some(f => f.id === n.fahrzeugId) ? n.fahrzeugId : null;
+    if (!nach || (m.fahrzeugId || LAGER) === nach) continue;
+    if (m.geaendert && n.zeit && m.geaendert >= n.zeit) continue;
+    plan.push({ a: { zeit: n.zeit, wer: n.wer, inventar: m.inventar }, m, nach });
+  }
   const letzte = new Map(); plan.forEach(p => letzte.set(p.m.id, p));
   const anwenden = [...letzte.values()].filter(p => (p.m.fahrzeugId || LAGER) !== p.nach);
-  let text = `${anwenden.length} Umsetzung(en) übernehmen:\n\n` +
-    anwenden.slice(0, 25).map(p => `${p.m.inventar}: ${fzName(p.m.fahrzeugId)} → ${fzName(p.nach)} (${p.a.wer})`).join("\n") +
-    (anwenden.length > 25 ? `\n… und ${anwenden.length - 25} weitere` : "");
-  if (konflikt.length) text += `\n\nNicht übernommen, weil im Büro später geändert: ${konflikt.map(a => a.inventar).join(", ")}`;
-  if (unbekannt.length) text += `\n\nUnbekannt (Gerät oder Fahrzeug gelöscht): ${unbekannt.map(a => a.inventar).join(", ")}`;
-  if (!anwenden.length) { alert("Nichts zu übernehmen – alles ist schon so zugeordnet." + (konflikt.length || unbekannt.length ? "\n" + text : "")); return; }
-  if (!confirm(text)) return;
+
+  if (!neuPlan.length && !anwenden.length) {
+    alert("Nichts zu übernehmen – alles ist schon eingetragen." +
+      (konflikt.length ? `\n\nIm Büro später geändert: ${konflikt.map(a => a.inventar).join(", ")}` : ""));
+    return;
+  }
+  let text = "";
+  if (neuPlan.length) text += `${neuPlan.length} neu erfasste Maschine(n):\n` +
+    neuPlan.slice(0, 20).map(n => `${n.inventar} ${n.kategorie} → ${n.fahrzeugName || fzName(n.fahrzeugId)} (${n.wer})`).join("\n") +
+    (neuPlan.length > 20 ? `\n… und ${neuPlan.length - 20} weitere` : "") + "\n\n";
+  if (anwenden.length) text += `${anwenden.length} Umsetzung(en):\n` +
+    anwenden.slice(0, 20).map(p => `${p.m.inventar}: ${fzName(p.m.fahrzeugId)} → ${fzName(p.nach)} (${p.a.wer})`).join("\n") +
+    (anwenden.length > 20 ? `\n… und ${anwenden.length - 20} weitere` : "") + "\n\n";
+  if (schonDa.length) text += `Schon übernommen (übersprungen): ${schonDa.length}\n`;
+  if (konflikt.length) text += `Nicht übernommen, weil im Büro später geändert: ${konflikt.map(a => a.inventar).join(", ")}\n`;
+  if (unbekannt.length) text += `Unbekannt (Gerät oder Fahrzeug gelöscht): ${unbekannt.map(a => a.inventar).join(", ")}\n`;
+  if (!confirm("Übernehmen?\n\n" + text.trim())) return;
+
+  const jetzt = new Date().toISOString();
+  for (const n of neuPlan) {
+    const fid = n.fahrzeugId === LAGER || daten.fahrzeuge.some(f => f.id === n.fahrzeugId) ? n.fahrzeugId : LAGER;
+    let inv = String(n.inventar || "").toUpperCase();
+    if (!inv || !inventarFrei(inv)) {
+      const alt = inv; inv = naechsteInventar(fid, n.kategorie);
+      if (alt) umbenannt.push(`${alt} → ${inv}`);
+    }
+    const m = { id: n.id, inventar: inv, kategorie: n.kategorie || "Sonstiges", hersteller: n.hersteller || "", modell: n.modell || "",
+      seriennr: n.seriennr || "", antrieb: n.antrieb || "", kauf: "", groesse: n.groesse || "", fahrzeugId: fid,
+      status: "Einsatzbereit", pruefLetzte: "", pruefNaechste: "", notiz: [n.notiz, `erfasst von ${n.wer}`].filter(Boolean).join(" · "),
+      erstellt: n.erfasst || jetzt, geaendert: n.zeit || n.erfasst || jetzt };
+    daten.maschinen.push(m);
+    daten.verlauf = daten.verlauf || [];
+    daten.verlauf.unshift({ zeit: n.erfasst || jetzt, inventar: m.inventar, kategorie: m.kategorie, von: "neu erfasst", nach: fzName(fid), wer: n.wer });
+  }
   for (const p of anwenden) {
     verlaufEintrag(p.m, p.m.fahrzeugId, p.nach, p.a.wer);
-    p.m.fahrzeugId = p.nach; p.m.geaendert = new Date().toISOString();
+    p.m.fahrzeugId = p.nach; p.m.geaendert = jetzt;
   }
-  speichern(); toast(`${anwenden.length} Umsetzung(en) übernommen`);
+  speichern();
+  toast(`${neuPlan.length} neu, ${anwenden.length} umgesetzt`);
+  if (umbenannt.length) alert("Diese Inventar-Nummern waren doppelt vergeben und wurden neu vergeben – bitte den Kollegen Bescheid geben bzw. Aufkleber anpassen:\n\n" + umbenannt.join("\n"));
 });
 
 /* ---------- Sonstiges ---------- */
@@ -706,6 +805,7 @@ firmaFeld.value = daten.firma;
 firmaFeld.addEventListener("change", () => { daten.firma = firmaFeld.value.trim(); speichern(); });
 window.addEventListener("afterprint", () => { document.getElementById("druck").innerHTML = ""; });
 
+if (daten.fahrzeuge.some(f => !f.kuerzel)) { kuerzelErgaenzen(); localStorage.setItem(SPEICHER, JSON.stringify(daten)); }
 alles();
 if (/^https?:$/.test(location.protocol) && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
