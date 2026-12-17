@@ -196,7 +196,7 @@
         <button class="btn" onclick="bestandSenden()">Bestand an Kollegen senden (.json)</button>
         <button class="btn neben" onclick="handyErzeugen()">Handy-Version als Datei (.html, nur Android)</button>
         <button class="btn neben" onclick="document.getElementById('rueckDatei').click()">Rückmeldungen der Kollegen einlesen</button>
-        <input type="file" id="rueckDatei" accept=".json,application/json" multiple hidden>
+        <input type="file" id="rueckDatei" multiple hidden>
       </div>
       <p class="hinweis">Nach größeren Änderungen im Büro eine neue Handy-Version erzeugen und verschicken.</p>
     </div>
@@ -212,7 +212,7 @@
       <div class="zeile">
         <button class="btn" onclick="exportJSON()">Sicherung speichern (.json)</button>
         <button class="btn neben" onclick="document.getElementById('importDatei').click()">Sicherung einlesen</button>
-        <input type="file" id="importDatei" accept=".json,application/json" hidden>
+        <input type="file" id="importDatei" hidden>
       </div>
       <p class="hinweis" id="letzteSicherung"></p>
     </div>
@@ -622,6 +622,7 @@ document.getElementById("importDatei").addEventListener("change", async e => {
   if (!file) return;
   try {
     const d = JSON.parse(await file.text());
+    if (d.format === "baumpflege-zuordnung") throw new Error("Das ist eine Rückmeldung von einem Kollegen.\nBitte oben bei „Rückmeldungen der Kollegen einlesen“ auswählen.");
     if (!Array.isArray(d.maschinen) || !Array.isArray(d.fahrzeuge)) throw new Error("Keine gültige Sicherungsdatei.");
     if (!confirm(`Sicherung einlesen?\n${d.fahrzeuge.length} Fahrzeuge, ${d.maschinen.length} Maschinen.\n\nDer aktuelle Bestand in diesem Browser wird ersetzt.`)) return;
     daten = Object.assign(leer(), { firma: d.firma || "", fahrzeuge: d.fahrzeuge, maschinen: d.maschinen, verlauf: d.verlauf || [], gesichert: d.gesichert || null });
@@ -689,10 +690,18 @@ document.getElementById("rueckDatei").addEventListener("change", async e => {
       if (d.format !== "baumpflege-zuordnung" || !Array.isArray(d.aenderungen)) throw new Error("keine Rückmeldedatei");
       d.aenderungen.forEach(a => alle.push({ ...a, wer: d.wer || "Kollege" }));
       (d.neu || []).forEach(n => neue.push({ ...n, wer: d.wer || "Kollege" }));
-    } catch (err) { alert(`${f.name}: ${err.message}`); }
+    } catch (err) { alert(`${f.name}: Das ist keine Rückmeldedatei der Handy-Seite (${err.message}).`); }
   }
   if (!alle.length && !neue.length) { alert("Die Datei enthält keine Änderungen."); return; }
 
+  // Fahrzeug über ID finden, sonst über das Kennzeichen (falls Fahrzeuge neu angelegt wurden)
+  const fzFinden = (fid, name) => {
+    if (fid === LAGER) return LAGER;
+    if (daten.fahrzeuge.some(f => f.id === fid)) return fid;
+    const kz = String(name || "").trim().toUpperCase();
+    const f = kz && daten.fahrzeuge.find(x => x.kennzeichen.toUpperCase() === kz);
+    return f ? f.id : null;
+  };
   // 1. Neu erfasste Maschinen (je ID nur einmal, bereits übernommene überspringen)
   const neuPlan = [], schonDa = [], umbenannt = [];
   const gesehen = new Set();
@@ -709,7 +718,7 @@ document.getElementById("rueckDatei").addEventListener("change", async e => {
   for (const a of alle) {
     const m = daten.maschinen.find(x => x.id === a.maschineId);
     if (!m) { unbekannt.push(a); continue; }
-    const nach = a.nach === LAGER || daten.fahrzeuge.some(f => f.id === a.nach) ? a.nach : null;
+    const nach = fzFinden(a.nach, a.nachName);
     if (!nach) { unbekannt.push(a); continue; }
     if (m.geaendert && a.zeit && m.geaendert > a.zeit && (m.fahrzeugId || LAGER) !== a.von) { konflikt.push(a); continue; }
     plan.push({ a, m, nach });
@@ -717,7 +726,7 @@ document.getElementById("rueckDatei").addEventListener("change", async e => {
   // schon übernommene Neuerfassungen, die der Kollege danach umgesetzt hat
   for (const n of schonDa) {
     const m = daten.maschinen.find(x => x.id === n.id);
-    const nach = n.fahrzeugId === LAGER || daten.fahrzeuge.some(f => f.id === n.fahrzeugId) ? n.fahrzeugId : null;
+    const nach = fzFinden(n.fahrzeugId, n.fahrzeugName);
     if (!nach || (m.fahrzeugId || LAGER) === nach) continue;
     if (m.geaendert && n.zeit && m.geaendert >= n.zeit) continue;
     plan.push({ a: { zeit: n.zeit, wer: n.wer, inventar: m.inventar }, m, nach });
@@ -742,9 +751,10 @@ document.getElementById("rueckDatei").addEventListener("change", async e => {
   if (unbekannt.length) text += `Unbekannt (Gerät oder Fahrzeug gelöscht): ${unbekannt.map(a => a.inventar).join(", ")}\n`;
   if (!confirm("Übernehmen?\n\n" + text.trim())) return;
 
-  const jetzt = new Date().toISOString();
+  const jetzt = new Date().toISOString(), inLager = [];
   for (const n of neuPlan) {
-    const fid = n.fahrzeugId === LAGER || daten.fahrzeuge.some(f => f.id === n.fahrzeugId) ? n.fahrzeugId : LAGER;
+    const fid = fzFinden(n.fahrzeugId, n.fahrzeugName) || LAGER;
+    if (fid === LAGER && n.fahrzeugId !== LAGER) inLager.push(`${n.inventar} (${n.fahrzeugName || "unbekanntes Fahrzeug"})`);
     let inv = String(n.inventar || "").toUpperCase();
     if (!inv || !inventarFrei(inv)) {
       const alt = inv; inv = naechsteInventar(fid, n.kategorie);
@@ -764,6 +774,7 @@ document.getElementById("rueckDatei").addEventListener("change", async e => {
   }
   speichern();
   toast(`${neuPlan.length} neu, ${anwenden.length} umgesetzt`);
+  if (inLager.length) alert("Diese Geräte kamen ins Lager, weil ihr Fahrzeug hier nicht angelegt ist:\n\n" + inLager.join("\n") + "\n\nBitte das Fahrzeug anlegen und die Geräte umsetzen.");
   if (umbenannt.length) alert("Diese Inventar-Nummern waren doppelt vergeben und wurden neu vergeben – bitte den Kollegen Bescheid geben bzw. Aufkleber anpassen:\n\n" + umbenannt.join("\n"));
 });
 
