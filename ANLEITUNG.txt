@@ -19,10 +19,8 @@ ABLAUF MIT DEN KOLLEGEN
 - Büro: "Rückmeldungen der Kollegen einlesen"
 
 GERÄTEKÜRZEL
-MS Motorsäge, TH Top-Handle, HE Hochentaster, LB Laubbläser, LS Laubsauger,
-HS Heckenschere, FS Freischneider, SE Motorsense, AS Astschere, HA Häcksler,
-SF Stubbenfräse, SW Seilwinde, SP Spalter, TS Trennschleifer, SG Stromerzeuger,
-AK Akku/Ladegerät, PSA Kletterausrüstung, RG Rigging, SO Sonstiges
+MS Motorsäge, HE Hochentaster, LB Laubbläser, HS Heckenschere, FS Freischneider,
+SE Motorsense, SF Stubbenfräse, SW Seilwinde, AK Akku/Ladegerät, RG Rigging, SO Sonstiges
 Lager/Werkstatt hat das Kürzel LA.
 
 DATEN

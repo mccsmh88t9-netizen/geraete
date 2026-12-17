@@ -304,10 +304,8 @@
 const SPEICHER = "baumpflege-maschinen-v1";
 const LAGER = "lager";
 const KATEGORIEN = [
-  "Motorsäge", "Top-Handle-Säge (Kletter-Säge)", "Hochentaster", "Laubbläser", "Laubsauger",
-  "Heckenschere", "Freischneider", "Motorsense", "Astschere (Akku)", "Häcksler", "Stubbenfräse",
-  "Seilwinde / Forstwinde", "Spalter", "Trennschleifer", "Stromerzeuger", "Akku / Ladegerät",
-  "Kletterausrüstung (PSA)", "Abseil- / Rigging-Material", "Sonstiges"
+  "Motorsäge", "Hochentaster", "Laubbläser", "Heckenschere", "Freischneider", "Motorsense",
+  "Stubbenfräse", "Seilwinde / Forstwinde", "Akku / Ladegerät", "Abseil- / Rigging-Material", "Sonstiges"
 ];
 const KAT_KUERZEL = {
   "Motorsäge": "MS", "Top-Handle-Säge (Kletter-Säge)": "TH", "Hochentaster": "HE", "Laubbläser": "LB", "Laubsauger": "LS",
@@ -458,7 +456,7 @@ function filterAktualisieren() {
   const ff = document.getElementById("filterFz"), fk = document.getElementById("filterKat"), fs = document.getElementById("filterStatus");
   const w1 = ff.value, w2 = fk.value, w3 = fs.value;
   optionen(ff, fahrzeugeMitLager().map(f => ({ v: f.id, t: f.kennzeichen })), w1, "Alle Fahrzeuge");
-  optionen(fk, KATEGORIEN, w2, "Alle Geräte");
+  optionen(fk, [...new Set(KATEGORIEN.concat(daten.maschinen.map(m => m.kategorie).filter(Boolean)))], w2, "Alle Geräte");
   optionen(fs, STATUS, w3, "Alle Status");
 }
 
@@ -497,7 +495,7 @@ function maschineDialog(mid, vorFz) {
   const dlg = document.getElementById("dlgMaschine"), f = document.getElementById("formMaschine");
   const m = daten.maschinen.find(x => x.id === mid);
   f.reset();
-  optionen(f.kategorie, KATEGORIEN);
+  optionen(f.kategorie, m && m.kategorie && !KATEGORIEN.includes(m.kategorie) ? KATEGORIEN.concat(m.kategorie) : KATEGORIEN);
   optionen(f.antrieb, ANTRIEBE);
   optionen(f.status, STATUS);
   optionen(f.fahrzeugId, fahrzeugeMitLager().map(x => ({ v: x.id, t: x.kennzeichen + (x.bezeichnung && x.id !== LAGER ? " – " + x.bezeichnung : "") })));
@@ -784,11 +782,11 @@ function beispielLaden() {
   const m = (inv, kat, her, mod, ant, fz, extra = {}) => Object.assign({ id: id(), inventar: inv, kategorie: kat, hersteller: her, modell: mod, seriennr: "", antrieb: ant, kauf: "", groesse: "", fahrzeugId: fz, status: "Einsatzbereit", pruefLetzte: "", pruefNaechste: naechst(200), notiz: "" }, extra);
   daten = Object.assign(leer(), { firma: daten.firma, fahrzeuge: [f1, f2], maschinen: [
     m("MS-01", "Motorsäge", "Stihl", "MS 462", "Benzin (2-Takt)", f1.id, { groesse: "50 cm" }),
-    m("MS-02", "Top-Handle-Säge (Kletter-Säge)", "Stihl", "MS 201 TC-M", "Benzin (2-Takt)", f1.id, { groesse: "35 cm", pruefNaechste: naechst(12) }),
+    m("MS-02", "Motorsäge", "Stihl", "MS 201 TC-M", "Benzin (2-Takt)", f1.id, { groesse: "35 cm", pruefNaechste: naechst(12) }),
     m("HE-01", "Hochentaster", "Stihl", "HTA 135", "Akku", f1.id),
     m("LB-01", "Laubbläser", "Stihl", "BR 800", "Benzin (4-Takt)", f1.id),
     m("MS-03", "Motorsäge", "Husqvarna", "572 XP", "Benzin (2-Takt)", f2.id, { groesse: "45 cm" }),
-    m("HA-01", "Häcksler", "Jensen", "A 540", "Diesel", f2.id, { pruefNaechste: naechst(-5) }),
+    m("FS-01", "Freischneider", "Stihl", "FS 561", "Benzin (2-Takt)", f2.id, { pruefNaechste: naechst(-5) }),
     m("HS-01", "Heckenschere", "Stihl", "HSA 140", "Akku", f2.id),
     m("SF-01", "Stubbenfräse", "Laski", "F 500", "Benzin (4-Takt)", LAGER, { status: "In Reparatur", notiz: "Zähne getauscht, wartet auf Teile" })
   ]});
