@@ -683,16 +683,17 @@ function handyErzeugen() {
 
 document.getElementById("rueckDatei").addEventListener("change", async e => {
   const dateien = [...e.target.files]; e.target.value = "";
-  const alle = [], neue = [];
+  const alle = [], neue = [], korr = [];
   for (const f of dateien) {
     try {
       const d = JSON.parse(await f.text());
       if (d.format !== "baumpflege-zuordnung" || !Array.isArray(d.aenderungen)) throw new Error("keine Rückmeldedatei");
       d.aenderungen.forEach(a => alle.push({ ...a, wer: d.wer || "Kollege" }));
       (d.neu || []).forEach(n => neue.push({ ...n, wer: d.wer || "Kollege" }));
+      (d.korrekturen || []).forEach(k => korr.push({ ...k, wer: d.wer || "Korrektur" }));
     } catch (err) { alert(`${f.name}: Das ist keine Rückmeldedatei der Handy-Seite (${err.message}).`); }
   }
-  if (!alle.length && !neue.length) { alert("Die Datei enthält keine Änderungen."); return; }
+  if (!alle.length && !neue.length && !korr.length) { alert("Die Datei enthält keine Änderungen."); return; }
 
   // Fahrzeug über ID finden, sonst über das Kennzeichen (falls Fahrzeuge neu angelegt wurden)
   const fzFinden = (fid, name) => {
@@ -734,12 +735,44 @@ document.getElementById("rueckDatei").addEventListener("change", async e => {
   const letzte = new Map(); plan.forEach(p => letzte.set(p.m.id, p));
   const anwenden = [...letzte.values()].filter(p => (p.m.fahrzeugId || LAGER) !== p.nach);
 
-  if (!neuPlan.length && !anwenden.length) {
+  // 3. Korrekturen an vorhandenen Maschinen (Felder, optional Fahrzeug nach Name)
+  const norm = t => String(t || "").toLowerCase().replace(/(\d)\s*(tonnen|tonne|to\.?|t)(?![a-zäöüß])/g, "$1t").replace(/[^a-z0-9äöüß]/g, "");
+  const fzNachName = name => {
+    const z = norm(name); if (!z) return { fid: null };
+    const kand = f => { const bz = norm(f.bezeichnung), ty = norm(f.typ); return [norm(f.kennzeichen), norm(f.kuerzel), bz, bz + ty, ty + bz].filter(Boolean); };
+    let treffer = daten.fahrzeuge.filter(f => kand(f).some(c => c === z));
+    if (!treffer.length) treffer = daten.fahrzeuge.filter(f => kand(f).some(c => c.includes(z)));
+    if (!treffer.length) treffer = daten.fahrzeuge.filter(f => kand(f).some(c => z.includes(c) && c.length >= 4));
+    return treffer.length === 1 ? { fid: treffer[0].id } : { fid: null, mehrdeutig: treffer.length > 1 };
+  };
+  const FELDER = { seriennr: "Seriennr.", groesse: "Schiene/Größe", hersteller: "Hersteller", modell: "Modell", notiz: "Notiz" };
+  const korrPlan = [], korrHinweise = [];
+  for (const k of korr) {
+    const m = daten.maschinen.find(x => x.id === k.maschineId) || daten.maschinen.find(x => String(x.inventar).toUpperCase() === String(k.inventar || "").toUpperCase());
+    if (!m) { korrHinweise.push(`${k.inventar}: Gerät nicht gefunden`); continue; }
+    const aend = [];
+    for (const [f, label] of Object.entries(FELDER))
+      if (k.felder && f in k.felder && String(k.felder[f]) !== String(m[f] || "")) aend.push({ f, label, alt: m[f] || "–", neu: String(k.felder[f]) });
+    let ziel = null;
+    if (k.fahrzeug) {
+      const t = fzNachName(k.fahrzeug);
+      if (!t.fid) korrHinweise.push(`${m.inventar}: Fahrzeug „${k.fahrzeug}“ ${t.mehrdeutig ? "passt auf mehrere Fahrzeuge" : "nicht gefunden"} – Fahrzeug bleibt ${fzName(m.fahrzeugId)}`);
+      else if (t.fid !== (m.fahrzeugId || LAGER)) ziel = t.fid;
+    }
+    if (aend.length || ziel) korrPlan.push({ m, aend, ziel, wer: k.wer });
+  }
+
+  if (!neuPlan.length && !anwenden.length && !korrPlan.length) {
+    if (korrHinweise.length) { alert("Nichts zu übernehmen.\n\n" + korrHinweise.join("\n")); return; }
     alert("Nichts zu übernehmen – alles ist schon eingetragen." +
       (konflikt.length ? `\n\nIm Büro später geändert: ${konflikt.map(a => a.inventar).join(", ")}` : ""));
     return;
   }
   let text = "";
+  if (korrPlan.length) text += `${korrPlan.length} Korrektur(en):\n` + korrPlan.map(k =>
+    `${k.m.inventar} ${k.m.modell || k.m.kategorie}:` + k.aend.map(a => `\n   ${a.label}: ${a.alt} → ${a.neu}`).join("") +
+    (k.ziel ? `\n   Fahrzeug: ${fzName(k.m.fahrzeugId)} → ${fzName(k.ziel)}` : "")).join("\n") + "\n\n";
+  if (korrHinweise.length) text += korrHinweise.join("\n") + "\n\n";
   if (neuPlan.length) text += `${neuPlan.length} neu erfasste Maschine(n):\n` +
     neuPlan.slice(0, 20).map(n => `${n.inventar} ${n.kategorie} → ${n.fahrzeugName || fzName(n.fahrzeugId)} (${n.wer})`).join("\n") +
     (neuPlan.length > 20 ? `\n… und ${neuPlan.length - 20} weitere` : "") + "\n\n";
@@ -768,12 +801,17 @@ document.getElementById("rueckDatei").addEventListener("change", async e => {
     daten.verlauf = daten.verlauf || [];
     daten.verlauf.unshift({ zeit: n.erfasst || jetzt, inventar: m.inventar, kategorie: m.kategorie, von: "neu erfasst", nach: fzName(fid), wer: n.wer });
   }
+  for (const k of korrPlan) {
+    for (const a of k.aend) k.m[a.f] = a.neu;
+    if (k.ziel) { verlaufEintrag(k.m, k.m.fahrzeugId, k.ziel, k.wer); k.m.fahrzeugId = k.ziel; }
+    k.m.geaendert = jetzt;
+  }
   for (const p of anwenden) {
     verlaufEintrag(p.m, p.m.fahrzeugId, p.nach, p.a.wer);
     p.m.fahrzeugId = p.nach; p.m.geaendert = jetzt;
   }
   speichern();
-  toast(`${neuPlan.length} neu, ${anwenden.length} umgesetzt`);
+  toast(`${neuPlan.length} neu, ${anwenden.length} umgesetzt, ${korrPlan.length} korrigiert`);
   if (inLager.length) alert("Diese Geräte kamen ins Lager, weil ihr Fahrzeug hier nicht angelegt ist:\n\n" + inLager.join("\n") + "\n\nBitte das Fahrzeug anlegen und die Geräte umsetzen.");
   if (umbenannt.length) alert("Diese Inventar-Nummern waren doppelt vergeben und wurden neu vergeben – bitte den Kollegen Bescheid geben bzw. Aufkleber anpassen:\n\n" + umbenannt.join("\n"));
 });
