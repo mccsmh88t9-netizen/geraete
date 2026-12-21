@@ -52,6 +52,11 @@
   .marke.rot { background: var(--rot-hell); color: var(--rot); }
   .marke.gelb { background: var(--gelb-hell); color: var(--gelb); }
   .marke.grau { background: #eceeed; color: var(--grau); }
+  .punkt { display:inline-block; width:13px; height:13px; border-radius:50%; border:1px solid rgba(0,0,0,.35); vertical-align:-1px; margin-right:5px; flex:none; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .farbwahl { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+  .farbwahl button { font:inherit; font-size:13px; display:flex; align-items:center; gap:4px; padding:4px 9px; border:1px solid #cfd6d1; border-radius:16px; background:#fff; cursor:pointer; }
+  .farbwahl button.an { border-color:var(--gruen); box-shadow:0 0 0 2px var(--gruen-hell); font-weight:600; }
+  .farbwahl input[type=color] { width:34px; height:28px; padding:0; border:1px solid #cfd6d1; border-radius:6px; }
   .kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
   .fz { background: #fff; border: 1px solid var(--rand); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
   .fz-kopf { padding: 12px 14px; border-bottom: 1px solid var(--rand); background: var(--gruen-hell); }
@@ -165,7 +170,7 @@
     </div>
     <div class="karte tabelle-wrap" style="padding:0">
       <table>
-        <thead><tr><th>Kennzeichen</th><th>Kürzel</th><th>Bezeichnung</th><th>Typ</th><th>Kolonne / Fahrer</th><th>TÜV (HU)</th><th>Maschinen</th><th>Notiz</th><th></th></tr></thead>
+        <thead><tr><th>Kennzeichen</th><th>Kürzel</th><th>Bezeichnung</th><th>Typ</th><th>Kolonne / Fahrer</th><th>TÜV (HU) / SP</th><th>Maschinen</th><th>Notiz</th><th></th></tr></thead>
         <tbody id="fahrzeugTabelle"></tbody>
       </table>
     </div>
@@ -272,6 +277,10 @@
       </select></label>
       <label>Kolonne / Fahrer<input name="fahrer"></label>
       <label>TÜV (HU) fällig – Monat/Jahr<input type="month" name="tuev"></label>
+      <label id="spFeld">Sicherheitsprüfung (SP) fällig – Monat/Jahr<input type="month" name="sp"></label>
+      <div class="voll"><span style="font-size:14px">Farbe (Kennung für Sägen &amp; Laubbläser)</span>
+        <input type="hidden" name="farbe"><input type="hidden" name="farbname">
+        <div class="farbwahl" id="farbWahl"></div></div>
       <label class="voll">Notiz<textarea name="notiz"></textarea></label>
     </div>
     <div class="dlg-fuss">
@@ -396,6 +405,45 @@ function tuevStatus(f) {
   if (tage <= 45) return { klasse: "gelb", text: "TÜV fällig " + text };
   return { klasse: "", text: "TÜV " + text };
 }
+function spStatus(f) {
+  if (!f || f.typ !== "Hubarbeitsbühne" || !f.sp) return null;
+  const t = tuevStatus({ tuev: f.sp });
+  return { klasse: t.klasse, text: t.text.replace("TÜV", "SP") };
+}
+function fristMarken(f, kurz) {
+  return [tuevStatus(f), spStatus(f)].filter(Boolean)
+    .map(t => `<span class="marke ${t.klasse}">${esc(kurz && t.text.startsWith("TÜV ") ? t.text.slice(4) : t.text)}</span>`).join(" ");
+}
+const FARBEN = [["Lila","#7b3fb5"],["Dunkelblau","#1b2f86"],["Hellblau","#4aa8e8"],["Türkis","#16a3a3"],["Grün","#2a9d3a"],["Gelb","#f5d000"],
+  ["Orange","#f08a00"],["Rot","#d62828"],["Pink","#e85aa8"],["Braun","#7a4a21"],["Grau","#8a8a8a"],["Weiß","#ffffff"],["Schwarz","#111111"]];
+const FARB_KAT = /säge|laubbl/i;
+function fzFarbe(fid) { const f = daten.fahrzeuge.find(x => x.id === fid); return f && f.farbe ? f : null; }
+function punkt(fid) { const f = fzFarbe(fid); return f ? `<span class="punkt" style="background:${esc(f.farbe)}" title="${esc(f.farbname || "")}"></span>` : ""; }
+function geraetPunkt(m) { return FARB_KAT.test(m.kategorie || "") ? punkt(m.fahrzeugId) : ""; }
+function farbWahlZeigen() {
+  const f = document.getElementById("formFahrzeug"), akt = f.farbe.value;
+  const benutzt = n => daten.fahrzeuge.find(x => x.farbname === n && x.id !== f.dataset.fid);
+  const eigene = akt && !FARBEN.some(([n, h]) => h === akt);
+  document.getElementById("farbWahl").innerHTML =
+    `<button type="button" data-h="" class="${akt ? "" : "an"}">keine</button>` +
+    FARBEN.map(([n, h]) => `<button type="button" data-h="${h}" data-n="${n}" class="${akt === h ? "an" : ""}" title="${benutzt(n) ? "schon bei " + esc(benutzt(n).kennzeichen) : ""}"><span class="punkt" style="background:${h}"></span>${n}${benutzt(n) ? " *" : ""}</button>`).join("") +
+    `<label style="display:flex;align-items:center;gap:4px;font-size:13px" class="${eigene ? "an" : ""}">eigene: <input type="color" id="farbEigen" value="${eigene ? akt : "#888888"}"></label>`;
+}
+document.getElementById("farbWahl").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const f = document.getElementById("formFahrzeug");
+  f.farbe.value = b.dataset.h; f.farbname.value = b.dataset.n || ""; farbWahlZeigen();
+});
+document.getElementById("farbWahl").addEventListener("change", e => {
+  if (e.target.id !== "farbEigen") return;
+  const f = document.getElementById("formFahrzeug");
+  f.farbe.value = e.target.value; f.farbname.value = prompt("Name der Farbe (z. B. Hellgrün):", f.farbname.value || "") || "Eigene Farbe"; farbWahlZeigen();
+});
+function spFeldZeigen() {
+  const f = document.getElementById("formFahrzeug");
+  document.getElementById("spFeld").style.display = f.typ.value === "Hubarbeitsbühne" ? "" : "none";
+}
+document.getElementById("formFahrzeug").typ.addEventListener("change", spFeldZeigen);
 function statusMarke(s) {
   const k = { "Einsatzbereit": "", "In Reparatur": "gelb", "Defekt": "rot", "Ausgemustert": "grau" }[s] ?? "";
   return `<span class="marke ${k}">${esc(s)}</span>`;
@@ -422,7 +470,7 @@ function zeigeUebersicht() {
   const aktiv = daten.maschinen.filter(m => m.status !== "Ausgemustert");
   const faellig = aktiv.filter(m => { const p = pruefStatus(m); return p && p.klasse; }).length;
   const rep = aktiv.filter(m => m.status === "In Reparatur" || m.status === "Defekt").length;
-  const tuevFaellig = daten.fahrzeuge.filter(f => { const t = tuevStatus(f); return t && t.klasse; }).length;
+  const tuevFaellig = daten.fahrzeuge.filter(f => [tuevStatus(f), spStatus(f)].some(t => t && t.klasse)).length;
   const lager = maschinenVon(LAGER).filter(m => m.status !== "Ausgemustert").length;
   document.getElementById("zahlen").innerHTML = `
     <div class="zahl"><b>${daten.fahrzeuge.length}</b><span>Fahrzeuge</span></div>
@@ -430,7 +478,7 @@ function zeigeUebersicht() {
     <div class="zahl"><b>${lager}</b><span>im Lager / Werkstatt</span></div>
     <div class="zahl ${rep ? "warn" : ""}"><b>${rep}</b><span>in Reparatur / defekt</span></div>
     <div class="zahl ${faellig ? "warn" : ""}"><b>${faellig}</b><span>Geräteprüfungen fällig (30 Tage)</span></div>
-    <div class="zahl ${tuevFaellig ? "warn" : ""}"><b>${tuevFaellig}</b><span>TÜV fällig / überfällig</span></div>`;
+    <div class="zahl ${tuevFaellig ? "warn" : ""}"><b>${tuevFaellig}</b><span>TÜV / SP fällig / überfällig</span></div>`;
 
   document.getElementById("kacheln").innerHTML = fahrzeugeMitLager().map(f => {
     const ms = maschinenVon(f.id).filter(m => m.status !== "Ausgemustert");
@@ -438,11 +486,11 @@ function zeigeUebersicht() {
     const liste = ms.length ? "<ul>" + ms.map(m => {
       const p = pruefStatus(m);
       const marke = m.status !== "Einsatzbereit" ? statusMarke(m.status) : (p && p.klasse ? `<span class="marke ${p.klasse}">${esc(p.text)}</span>` : "");
-      return `<li><span><b>${esc(m.inventar)}</b> · ${esc(m.kategorie)}<br><small class="hinweis">${esc([m.hersteller, m.modell].filter(Boolean).join(" "))}</small></span>
+      return `<li><span>${geraetPunkt(m)}<b>${esc(m.inventar)}</b> · ${esc(m.kategorie)}<br><small class="hinweis">${esc([m.hersteller, m.modell].filter(Boolean).join(" "))}</small></span>
         <span style="text-align:right">${marke}<br><button class="klein" onclick="umsetzenDialog('${m.id}')">umsetzen</button> <button class="klein" onclick="maschineDialog('${m.id}')">bearbeiten</button></span></li>`;
     }).join("") + "</ul>" : `<div class="leer">Keine Maschinen zugeordnet.</div>`;
     return `<div class="fz">
-      <div class="fz-kopf"><div class="kz">${esc(f.kennzeichen)} <small class="hinweis">· Kürzel ${esc(fzKuerzel(f.id))}</small></div><div class="info">${info || "&nbsp;"} · ${ms.length} Geräte</div>${(t => t ? `<div style="margin-top:4px"><span class="marke ${t.klasse}">${esc(t.text)}</span></div>` : "")(tuevStatus(f))}</div>
+      <div class="fz-kopf"><div class="kz">${punkt(f.id)}${esc(f.kennzeichen)} <small class="hinweis">· Kürzel ${esc(fzKuerzel(f.id))}</small></div><div class="info">${info || "&nbsp;"} · ${ms.length} Geräte</div>${(t => t ? `<div style="margin-top:4px">${t}</div>` : "")(fristMarken(f))}</div>
       ${liste}
       <div class="fz-fuss">
         <button class="klein" onclick="maschineDialog(null,'${f.id}')">+ Maschine hierauf</button>
@@ -470,9 +518,9 @@ function zeigeMaschinen() {
   document.getElementById("maschinenTabelle").innerHTML = liste.map(m => {
     const p = pruefStatus(m);
     return `<tr>
-      <td><b>${esc(m.inventar)}</b></td><td>${esc(m.kategorie)}</td>
+      <td style="white-space:nowrap">${geraetPunkt(m)}<b>${esc(m.inventar)}</b></td><td>${esc(m.kategorie)}</td>
       <td>${esc([m.hersteller, m.modell].filter(Boolean).join(" "))}${m.groesse ? `<br><small class="hinweis">${esc(m.groesse)}</small>` : ""}</td>
-      <td>${esc(m.seriennr)}</td><td>${esc(m.antrieb)}</td><td>${esc(fzName(m.fahrzeugId))}</td>
+      <td>${esc(m.seriennr)}</td><td>${esc(m.antrieb)}</td><td>${punkt(m.fahrzeugId)}${esc(fzName(m.fahrzeugId))}</td>
       <td>${statusMarke(m.status)}</td>
       <td>${p ? `<span class="marke ${p.klasse || "grau"}">${esc(p.text)}</span>` : ""}</td>
       <td style="white-space:nowrap"><button class="klein" onclick="umsetzenDialog('${m.id}')">umsetzen</button> <button class="klein" onclick="maschineDialog('${m.id}')">bearbeiten</button></td>
@@ -483,8 +531,8 @@ function zeigeMaschinen() {
 
 function zeigeFahrzeuge() {
   document.getElementById("fahrzeugTabelle").innerHTML = fahrzeugeMitLager().filter(f => f.id !== LAGER).map(f => `<tr>
-    <td><b>${esc(f.kennzeichen)}</b></td><td>${esc(fzKuerzel(f.id))}</td><td>${esc(f.bezeichnung)}</td><td>${esc(f.typ)}</td><td>${esc(f.fahrer)}</td>
-    <td>${(t => t ? `<span class="marke ${t.klasse}">${esc(t.text.replace("TÜV ", ""))}</span>` : "")(tuevStatus(f))}</td>
+    <td style="white-space:nowrap">${punkt(f.id)}<b>${esc(f.kennzeichen)}</b>${f.farbname ? `<br><small class="hinweis">${esc(f.farbname)}</small>` : ""}</td><td>${esc(fzKuerzel(f.id))}</td><td>${esc(f.bezeichnung)}</td><td>${esc(f.typ)}</td><td>${esc(f.fahrer)}</td>
+    <td>${fristMarken(f, true)}</td>
     <td>${maschinenVon(f.id).filter(m => m.status !== "Ausgemustert").length}</td><td>${esc(f.notiz)}</td>
     <td><button class="klein" onclick="fahrzeugDialog('${f.id}')">bearbeiten</button></td></tr>`).join("")
     || `<tr><td colspan="9" class="hinweis">Noch keine Fahrzeuge angelegt.</td></tr>`;
@@ -544,8 +592,9 @@ function fahrzeugDialog(fid) {
   f.reset();
   document.getElementById("dlgFahrzeugTitel").textContent = fz ? "Fahrzeug bearbeiten" : "Fahrzeug anlegen";
   document.getElementById("btnFahrzeugLoeschen").style.display = fz ? "" : "none";
-  if (fz) for (const k of ["kennzeichen","kuerzel","bezeichnung","typ","fahrer","tuev","notiz"]) f[k].value = fz[k] || "";
+  if (fz) for (const k of ["kennzeichen","kuerzel","bezeichnung","typ","fahrer","tuev","sp","farbe","farbname","notiz"]) f[k].value = fz[k] || "";
   f.dataset.fid = fid || "";
+  spFeldZeigen(); farbWahlZeigen();
   dlg.showModal();
 }
 document.getElementById("formFahrzeug").addEventListener("submit", e => {
@@ -563,7 +612,9 @@ document.getElementById("formFahrzeug").addEventListener("submit", e => {
     alert("Hinweis: Vorhandene Inventar-Nummern bleiben unverändert. Das neue Kürzel gilt für neu erfasste Geräte.");
   fz.kennzeichen = kz;
   fz.kuerzel = kue || freiesKuerzel(kuerzelAbleiten(kz), fz.id);
-  for (const k of ["bezeichnung","typ","fahrer","tuev","notiz"]) fz[k] = f[k].value.trim();
+  for (const k of ["bezeichnung","typ","fahrer","tuev","sp","farbe","farbname","notiz"]) fz[k] = f[k].value.trim();
+  if (fz.typ !== "Hubarbeitsbühne") fz.sp = "";
+  if (!fz.farbe) fz.farbname = "";
   if (!fid) daten.fahrzeuge.push(fz);
   speichern(); toast("Fahrzeug gespeichert");
 });
@@ -601,10 +652,10 @@ function datei(name, inhalt, typ) {
 function stempel() { const d = new Date(), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; }
 
 function exportCSV() {
-  const kopf = ["Fahrzeug","Bezeichnung Fahrzeug","Kolonne / Fahrer","TÜV Fahrzeug","Inventar-Nr.","Gerät","Hersteller","Modell","Seriennummer","Antrieb","Größe","Baujahr / Kauf","Status","Letzte Prüfung","Nächste Prüfung","Notiz"];
+  const kopf = ["Fahrzeug","Bezeichnung Fahrzeug","Kolonne / Fahrer","TÜV Fahrzeug","SP Fahrzeug","Farbe","Inventar-Nr.","Gerät","Hersteller","Modell","Seriennummer","Antrieb","Größe","Baujahr / Kauf","Status","Letzte Prüfung","Nächste Prüfung","Notiz"];
   const zeilen = [kopf];
   for (const f of fahrzeugeMitLager()) for (const m of maschinenVon(f.id)) {
-    zeilen.push([f.kennzeichen, f.id === LAGER ? "" : f.bezeichnung, f.fahrer, monatDE(f.tuev), m.inventar, m.kategorie, m.hersteller, m.modell, m.seriennr,
+    zeilen.push([f.kennzeichen, f.id === LAGER ? "" : f.bezeichnung, f.fahrer, monatDE(f.tuev), f.typ === "Hubarbeitsbühne" ? monatDE(f.sp) : "", f.farbname || "", m.inventar, m.kategorie, m.hersteller, m.modell, m.seriennr,
       m.antrieb, m.groesse, m.kauf, m.status, datumDE(m.pruefLetzte), datumDE(m.pruefNaechste), m.notiz]);
   }
   const csv = zeilen.map(z => z.map(v => { v = String(v ?? "").replace(/\r?\n/g, " "); return /[;"]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }).join(";")).join("\r\n");
@@ -638,8 +689,8 @@ function drucken(nurFz) {
   document.getElementById("druck").innerHTML = liste.map(f => {
     const ms = maschinenVon(f.id).filter(m => m.status !== "Ausgemustert");
     return `<div class="druck-fz">
-      <h2>${esc(f.kennzeichen)}${f.id !== LAGER && f.bezeichnung ? " – " + esc(f.bezeichnung) : ""}</h2>
-      <div class="meta">${esc(firma)}${firma ? " · " : ""}Geräteliste Fahrzeug${f.fahrer ? " · Kolonne / Fahrer: " + esc(f.fahrer) : ""}${f.tuev ? " · TÜV " + monatDE(f.tuev) : ""} · Stand ${datum} · ${ms.length} Geräte</div>
+      <h2>${punkt(f.id)}${esc(f.kennzeichen)}${f.id !== LAGER && f.bezeichnung ? " – " + esc(f.bezeichnung) : ""}</h2>
+      <div class="meta">${esc(firma)}${firma ? " · " : ""}Geräteliste Fahrzeug${f.fahrer ? " · Kolonne / Fahrer: " + esc(f.fahrer) : ""}${f.tuev ? " · TÜV " + monatDE(f.tuev) : ""}${f.typ === "Hubarbeitsbühne" && f.sp ? " · SP " + monatDE(f.sp) : ""}${f.farbname ? " · Farbe: " + esc(f.farbname) : ""} · Stand ${datum} · ${ms.length} Geräte</div>
       <table><thead><tr><th>✓</th><th>Inv.-Nr.</th><th>Gerät</th><th>Hersteller / Modell</th><th>Serien-Nr.</th><th>Status</th><th>Nächste Prüfung</th></tr></thead>
       <tbody>${ms.map(m => `<tr><td class="box">☐</td><td><b>${esc(m.inventar)}</b></td><td>${esc(m.kategorie)}</td>
         <td>${esc([m.hersteller, m.modell, m.groesse].filter(Boolean).join(" "))}</td><td>${esc(m.seriennr)}</td><td>${esc(m.status)}</td><td>${datumDE(m.pruefNaechste)}</td></tr>`).join("")
@@ -654,7 +705,7 @@ function drucken(nurFz) {
 function bestandDaten() {
   return {
     format: "baumpflege-bestand", stand: "s" + Date.now().toString(36), erstellt: new Date().toISOString(), firma: daten.firma,
-    fahrzeuge: daten.fahrzeuge.map(f => ({ id: f.id, kennzeichen: f.kennzeichen, kuerzel: fzKuerzel(f.id), bezeichnung: f.bezeichnung, fahrer: f.fahrer })),
+    fahrzeuge: daten.fahrzeuge.map(f => ({ id: f.id, kennzeichen: f.kennzeichen, kuerzel: fzKuerzel(f.id), bezeichnung: f.bezeichnung, fahrer: f.fahrer, farbe: f.farbe || "", farbname: f.farbname || "" })),
     maschinen: daten.maschinen.filter(m => m.status !== "Ausgemustert").map(m => ({
       id: m.id, inventar: m.inventar, kategorie: m.kategorie, hersteller: m.hersteller, modell: m.modell,
       seriennr: m.seriennr, status: m.status, fahrzeugId: m.fahrzeugId || LAGER }))

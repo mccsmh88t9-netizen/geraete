@@ -25,6 +25,7 @@
   .ansicht { display:none; } .ansicht.aktiv { display:block; }
   select, input { font:inherit; font-size:17px; width:100%; padding:12px; border:1px solid var(--rand); border-radius:10px; background:#fff; color:var(--text); }
   .fzinfo { font-size:14px; color:var(--grau); margin:8px 2px 12px; }
+  .punkt { display:inline-block; width:13px; height:13px; border-radius:50%; border:1px solid rgba(0,0,0,.35); vertical-align:-1px; margin-right:5px; }
   .liste { background:#fff; border:1px solid var(--rand); border-radius:12px; overflow:hidden; }
   .geraet { display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid #eef0ee; }
   .geraet:last-child { border-bottom:0; }
@@ -232,7 +233,7 @@ function start(){
   }
   merken();
   const wahl = $("fzWahl");
-  wahl.innerHTML = fahrzeuge().map(f => `<option value="${esc(f.id)}">${esc(f.kennzeichen)}${f.bezeichnung ? " – " + esc(f.bezeichnung) : ""}</option>`).join("");
+  wahl.innerHTML = fahrzeuge().map(f => `<option value="${esc(f.id)}">${esc(f.kennzeichen)}${f.bezeichnung ? " – " + esc(f.bezeichnung) : ""}${esc(farbText(f))}</option>`).join("");
   if (zustand.fz && fahrzeuge().some(f => f.id === zustand.fz)) wahl.value = zustand.fz;
   wahl.onchange = () => { zustand.fz = wahl.value; merken(); zeigen(); };
   $("katChips").innerHTML = KATEGORIEN.map((k, i) => `<button type="button" data-i="${i}">${esc(KAT_KURZNAME[k] || k)}</button>`).join("");
@@ -247,6 +248,9 @@ function fahrzeuge(){
   return [...BESTAND.fahrzeuge].sort((a,b)=>a.kennzeichen.localeCompare(b.kennzeichen,"de"))
     .concat([{ id: LAGER, kennzeichen: "Lager / Werkstatt", bezeichnung: "" }]);
 }
+function fzF(id){ return BESTAND.fahrzeuge.find(x => x.id === id && x.farbe); }
+function punkt(id){ const f = fzF(id); return f ? `<span class="punkt" style="background:${esc(f.farbe)}"></span>` : ""; }
+function farbText(f){ return f && f.farbname ? ` (${f.farbname})` : ""; }
 function fzName(id){ if (!id || id === LAGER) return "Lager / Werkstatt"; const f = BESTAND.fahrzeuge.find(x => x.id === id); return f ? f.kennzeichen : "Lager / Werkstatt"; }
 function alle(){ return BESTAND.maschinen.concat(zustand.neu); }
 function istNeu(m){ return zustand.neu.includes(m); }
@@ -267,7 +271,7 @@ function zeile(m, modus){
   else if (neu) knopf = `<button class="knopf" onclick="formOeffnen('${esc(m.id)}')">ändern</button>`;
   else knopf = `<button class="knopf" onclick="zielOeffnen('${esc(m.id)}')">umsetzen</button>`;
   return `<div class="geraet ${neu || bewegt ? "neu" : ""}">
-    <div class="txt"><div><span class="inv">${esc(m.inventar)}</span> · ${esc(m.kategorie)}${st}${merk}</div>
+    <div class="txt"><div>${/säge|laubbl/i.test(m.kategorie || "") ? punkt(aktuell(m)) : ""}<span class="inv">${esc(m.inventar)}</span> · ${esc(m.kategorie)}${st}${merk}</div>
     ${det ? `<div class="det">${esc(det)}</div>` : ""}
     ${modus !== "fahrzeug" ? `<div class="wo">${esc(fzName(aktuell(m)))}</div>` : ""}</div>
     ${knopf}</div>`;
@@ -278,7 +282,7 @@ function zeigen(){
   const fz = fahrzeuge().find(f => f.id === fzId);
   $("kopfInfo").textContent = `Geräte erfassen · ${zustand.name} · Bestand vom ${new Date(BESTAND.erstellt).toLocaleDateString("de-DE")}`;
   const ms = sortiert(alle().filter(m => aktuell(m) === fzId));
-  $("fzInfo").textContent = [fz && fz.fahrer, "Kürzel " + fzKuerzel(fzId), ms.length + " Geräte"].filter(Boolean).join(" · ");
+  $("fzInfo").innerHTML = punkt(fzId) + esc([fz && fz.farbname ? "Farbe " + fz.farbname : "", fz && fz.fahrer, "Kürzel " + fzKuerzel(fzId), ms.length + " Geräte"].filter(Boolean).join(" · "));
   $("fzListe").innerHTML = ms.map(m => zeile(m, "fahrzeug")).join("") || `<div class="leer">Noch keine Geräte auf diesem Fahrzeug.<br>Tippe unten auf „+ Maschine erfassen“.</div>`;
   $("btnHolen").style.display = alle().some(m => aktuell(m) !== fzId) ? "" : "none";
   suchen();
@@ -371,7 +375,7 @@ function zielOeffnen(mid){
   const m = finde(mid);
   $("zielTitel").textContent = `${m.inventar} · ${m.kategorie}`;
   $("zielListe").innerHTML = fahrzeuge().map(f =>
-    `<button class="ziel ${aktuell(m) === f.id ? "jetzt" : ""}" onclick="setzen('${esc(mid)}','${esc(f.id)}')">${esc(f.kennzeichen)}${f.bezeichnung ? ` <small>${esc(f.bezeichnung)}</small>` : ""}${aktuell(m) === f.id ? " <small>(aktuell)</small>" : ""}</button>`).join("");
+    `<button class="ziel ${aktuell(m) === f.id ? "jetzt" : ""}" onclick="setzen('${esc(mid)}','${esc(f.id)}')">${punkt(f.id)}${esc(f.kennzeichen)}${f.bezeichnung ? ` <small>${esc(f.bezeichnung)}</small>` : ""}${aktuell(m) === f.id ? " <small>(aktuell)</small>" : ""}</button>`).join("");
   $("blattZiel").classList.add("offen");
 }
 function setzen(mid, ziel){
@@ -436,7 +440,7 @@ $("bestandDatei").addEventListener("change", async e => {
     const d = JSON.parse(await f.text());
     if (!Array.isArray(d.fahrzeuge)) throw new Error("Keine Bestandsdatei");
     const b = { stand: d.stand || ("s" + Date.now().toString(36)), erstellt: d.erstellt || d.gesichert || new Date().toISOString(), firma: d.firma || "",
-      fahrzeuge: d.fahrzeuge.map(x => ({ id: x.id, kennzeichen: x.kennzeichen, kuerzel: x.kuerzel || "", bezeichnung: x.bezeichnung || "", fahrer: x.fahrer || "" })),
+      fahrzeuge: d.fahrzeuge.map(x => ({ id: x.id, kennzeichen: x.kennzeichen, kuerzel: x.kuerzel || "", bezeichnung: x.bezeichnung || "", fahrer: x.fahrer || "", farbe: x.farbe || "", farbname: x.farbname || "" })),
       maschinen: (d.maschinen || []).filter(m => m.status !== "Ausgemustert") };
     localStorage.setItem("baumpflege-handy-bestand", JSON.stringify(b));
     location.reload();
