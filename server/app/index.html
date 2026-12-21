@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Geräte">
+<meta name="theme-color" content="#2f5d3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Geräteverwaltung · Bischof Baumpflege GmbH</title>
+<style>
+  :root { --gruen:#2f5d3a; --gruen-hell:#e8f0ea; --rand:#d5dbd6; --text:#1d2320; --grau:#6b746e; --rot:#b3261e; --rot-hell:#fbe9e7; --gelb:#8a6100; --gelb-hell:#fff4d6; --bg:#f6f7f5; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--text); background:var(--bg); }
+  header { background:var(--gruen); color:#fff; padding:12px 16px calc(10px); padding-top:calc(12px + env(safe-area-inset-top)); }
+  header .oben { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  header h1 { font-size:19px; margin:0; }
+  header .wer { font-size:13px; opacity:.85; }
+  header button.ab { background:transparent; color:#fff; border:1px solid rgba(255,255,255,.4); border-radius:8px; padding:5px 10px; font:inherit; font-size:13px; }
+  nav { display:flex; gap:6px; margin-top:10px; overflow-x:auto; }
+  nav button { flex:none; background:transparent; color:#fff; border:1px solid rgba(255,255,255,.35); padding:8px 14px; border-radius:10px; font:inherit; font-size:15px; }
+  nav button.aktiv { background:#fff; color:var(--gruen); font-weight:600; }
+  main { max-width:1100px; margin:0 auto; padding:14px 12px 60px; }
+  section { display:none; } section.aktiv { display:block; }
+  .karte { background:#fff; border:1px solid var(--rand); border-radius:12px; padding:14px; margin-bottom:12px; }
+  .zeile { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  h2 { font-size:18px; margin:4px 0 10px; } h3 { font-size:16px; margin:16px 2px 8px; color:var(--grau); }
+  input, select, textarea { font:inherit; font-size:16px; color:var(--text); padding:9px 10px; border:1px solid var(--rand); border-radius:8px; background:#fff; width:100%; }
+  textarea { min-height:70px; }
+  label { display:block; font-size:14px; color:var(--grau); margin-top:10px; }
+  .raster { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:0 14px; }
+  .voll { grid-column:1/-1; }
+  .btn { font:inherit; font-size:15px; padding:9px 15px; border-radius:10px; border:1px solid var(--gruen); background:var(--gruen); color:#fff; cursor:pointer; }
+  .btn.neben { background:#fff; color:var(--gruen); }
+  .btn.gefahr { background:#fff; color:var(--rot); border-color:var(--rot); }
+  .klein { font:inherit; font-size:14px; padding:6px 11px; border-radius:8px; border:1px solid var(--rand); background:#fff; color:var(--text); cursor:pointer; white-space:nowrap; }
+  .klein.rot { color:var(--rot); border-color:#e8b6b1; }
+  .hinweis { font-size:14px; color:var(--grau); }
+  .punkt { display:inline-block; width:13px; height:13px; border-radius:50%; border:1px solid rgba(0,0,0,.35); vertical-align:-1px; margin-right:6px; flex:none; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .marke { display:inline-block; font-size:12px; padding:1px 8px; border-radius:10px; background:var(--gruen-hell); color:var(--gruen); white-space:nowrap; }
+  .marke.rot { background:var(--rot-hell); color:var(--rot); } .marke.gelb { background:var(--gelb-hell); color:var(--gelb); } .marke.grau { background:#eceeed; color:var(--grau); }
+  .fzliste { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:10px; }
+  .fzkachel { background:#fff; border:1px solid var(--rand); border-radius:12px; padding:12px 14px; cursor:pointer; }
+  .fzkachel:active { background:var(--gruen-hell); }
+  .fzkachel .kz { font-weight:700; font-size:17px; }
+  .fzkachel .info { font-size:14px; color:var(--grau); }
+  .liste { background:#fff; border:1px solid var(--rand); border-radius:12px; overflow:hidden; }
+  .geraet { display:flex; gap:10px; padding:11px 14px; border-bottom:1px solid #eef0ee; align-items:flex-start; }
+  .geraet:last-child { border-bottom:0; }
+  .geraet .txt { flex:1; min-width:0; }
+  .geraet .inv { font-weight:700; }
+  .geraet .det { font-size:14px; color:var(--grau); }
+  .geraet .knoepfe { display:flex; flex-direction:column; gap:5px; align-items:stretch; }
+  .leer { padding:16px; color:var(--grau); text-align:center; }
+  table { width:100%; border-collapse:collapse; font-size:14px; background:#fff; }
+  th, td { text-align:left; padding:8px; border-bottom:1px solid var(--rand); vertical-align:top; }
+  th { font-size:12px; color:var(--grau); text-transform:uppercase; }
+  .wrap { overflow-x:auto; border:1px solid var(--rand); border-radius:12px; }
+  dialog { border:0; border-radius:14px; padding:0; width:min(560px,96vw); max-height:92vh; }
+  dialog::backdrop { background:rgba(0,0,0,.4); }
+  dialog form { padding:16px; }
+  dialog h3 { color:var(--text); margin:0 0 6px; font-size:18px; }
+  .fuss { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:16px; }
+  .ziele { display:flex; flex-direction:column; gap:6px; margin-top:10px; }
+  .ziele button { text-align:left; font:inherit; padding:11px 12px; border:1px solid var(--rand); border-radius:10px; background:#fff; }
+  .ziele button.jetzt { background:var(--gruen-hell); border-color:var(--gruen); }
+  .farbwahl { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+  .farbwahl button { font:inherit; font-size:14px; display:flex; align-items:center; padding:5px 10px; border:1px solid var(--rand); border-radius:16px; background:#fff; }
+  .farbwahl button.an { border-color:var(--gruen); box-shadow:0 0 0 2px var(--gruen-hell); font-weight:600; }
+  .anmelden { max-width:420px; margin:8vh auto; }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#222; color:#fff; padding:10px 16px; border-radius:10px; opacity:0; transition:.2s; pointer-events:none; z-index:50; }
+  #toast.da { opacity:1; }
+  #druck { display:none; }
+  @media print {
+    body { background:#fff; font-size:11pt; } header, main, #toast, dialog { display:none !important; } #druck { display:block; }
+    .druck-fz h2 { margin:0 0 2mm; } .druck-fz .meta { font-size:10pt; color:#444; margin-bottom:5mm; }
+    .unterschrift { margin-top:12mm; display:flex; gap:20mm; font-size:10pt; } .unterschrift div { border-top:1px solid #000; padding-top:1mm; flex:1; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="oben"><div><h1>Bischof Baumpflege GmbH</h1><div class="wer" id="wer">Geräteverwaltung</div></div>
+    <button class="ab" id="btnAbmelden" style="display:none" onclick="abmelden()">Abmelden</button></div>
+  <nav id="nav" style="display:none"></nav>
+</header>
+<main>
+  <!-- Anmelden -->
+  <section id="s-anmelden">
+    <div class="karte anmelden">
+      <h2 id="anmTitel">Anmelden</h2>
+      <form id="formAnmelden">
+        <div id="feldName" style="display:none"><label>Vor- und Nachname<input name="name" autocomplete="name"></label></div>
+        <label>E-Mail<input name="email" type="email" autocomplete="username" required></label>
+        <label>Passwort (mind. 8 Zeichen)<input name="passwort" type="password" autocomplete="current-password" required minlength="8"></label>
+        <div class="fuss" style="justify-content:space-between">
+          <button type="button" class="btn neben" id="anmWechsel">Neu registrieren</button>
+          <button type="submit" class="btn" id="anmKnopf">Anmelden</button>
+        </div>
+      </form>
+    </div>
+  </section>
+  <!-- Warten auf Freigabe -->
+  <section id="s-warten">
+    <div class="karte anmelden">
+      <h2>Noch nicht freigegeben</h2>
+      <p>Du bist registriert. Der Chef muss dir noch eine Berechtigung geben. Danach hier auf „Nochmal prüfen“ tippen.</p>
+      <div class="fuss"><button class="btn neben" onclick="abmelden()">Abmelden</button><button class="btn" onclick="pruefeFreigabe()">Nochmal prüfen</button></div>
+    </div>
+  </section>
+
+  <section id="s-fahrzeuge"></section>
+  <section id="s-maschinen">
+    <div class="zeile"><input id="suche" placeholder="Suchen: Inventar-Nr., Modell, Seriennummer …" style="flex:1;min-width:200px">
+      <select id="filterStatus" style="width:auto"><option value="">Alle Status</option></select></div>
+    <div class="zeile" id="maschinenKnoepfe"></div>
+    <div class="liste" id="maschinenListe"></div>
+  </section>
+  <section id="s-verlauf"><div class="wrap"><table><thead><tr><th>Zeit</th><th>Gerät</th><th>Was</th><th>Von</th><th>Nach</th><th>Wer</th></tr></thead><tbody id="verlaufTab"></tbody></table></div></section>
+  <section id="s-benutzer">
+    <p class="hinweis">Neue Kollegen registrieren sich selbst. Danach gibst du ihnen hier eine Rolle. Ohne Rolle sehen sie nichts.</p>
+    <div class="wrap"><table><thead><tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th></th></tr></thead><tbody id="benutzerTab"></tbody></table></div>
+    <div class="karte" style="margin-top:12px"><b>Rollen</b>
+      <ul class="hinweis" style="margin:6px 0 0;padding-left:18px">
+        <li><b>Mitarbeiter:</b> Maschinen umsetzen, Defekt melden, alles ansehen</li>
+        <li><b>Schlosser:</b> zusätzlich Maschinen anlegen und bearbeiten, Reparatur-Status, Geräteprüfung, ausmustern, TÜV und SP, Ersatzteile</li>
+        <li><b>Admin:</b> alles, auch Fahrzeuge anlegen/ändern/löschen, Farben, Benutzer, Löschen</li>
+      </ul></div>
+  </section>
+  <section id="s-daten">
+    <div class="karte"><h2>Alte Daten übernehmen</h2>
+      <p class="hinweis">Sicherung aus der bisherigen Büro-Seite (Datei „Sicherung_Maschinen_….json“) einlesen. Vorhandene Kennzeichen und Inventar-Nummern werden übersprungen.</p>
+      <input type="file" id="importDatei" accept=".json,application/json"></div>
+    <div class="karte"><h2>Exportieren</h2>
+      <div class="zeile"><button class="btn" onclick="exportCSV()">Excel-Liste (CSV)</button><button class="btn neben" onclick="exportJSON()">Sicherung (JSON)</button><button class="btn neben" onclick="drucken()">Alle Listen drucken</button></div>
+      <p class="hinweis">Die eigentliche Datensicherung macht der Server (siehe Anleitung für die IT). Die JSON-Sicherung passt auch in die alte Büro-Seite.</p></div>
+  </section>
+</main>
+
+<!-- Dialoge -->
+<dialog id="dlgMaschine"><form id="formMaschine">
+  <h3 id="maTitel">Maschine</h3>
+  <div class="raster">
+    <label>Gerät<select name="kategorie"></select></label>
+    <label>Fahrzeug<select name="fahrzeug"></select></label>
+    <label>Inventar-Nr.<input name="inventar" style="text-transform:uppercase"></label>
+    <label>Hersteller<input name="hersteller" list="herstellerListe"></label>
+    <label>Modell<input name="modell"></label>
+    <label>Seriennummer<input name="seriennr"></label>
+    <label>Schiene / Größe<input name="groesse"></label>
+    <label>Antrieb<select name="antrieb"></select></label>
+    <label>Baujahr / Kauf<input name="kauf"></label>
+    <label>Status<select name="status"></select></label>
+    <label>Letzte Prüfung<input type="date" name="pruefLetzte"></label>
+    <label>Nächste Prüfung<input type="date" name="pruefNaechste"></label>
+    <label class="voll" id="maDefektFeld">Defekt-Meldung<input name="defektNotiz"></label>
+    <label class="voll">Notiz<textarea name="notiz"></textarea></label>
+  </div>
+  <datalist id="herstellerListe"><option>Husqvarna</option><option>Stihl</option><option>Echo</option><option>Makita</option><option>Dolmar</option><option>Greenmech</option><option>Jensen</option></datalist>
+  <div class="fuss"><button type="button" class="btn gefahr" id="maLoeschen" style="margin-right:auto">Löschen</button>
+    <button type="button" class="btn neben" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn">Speichern</button></div>
+</form></dialog>
+
+<dialog id="dlgFahrzeug"><form id="formFahrzeug">
+  <h3 id="fzTitel">Fahrzeug</h3>
+  <div class="raster" id="fzAdminFelder">
+    <label>Kennzeichen *<input name="kennzeichen" style="text-transform:uppercase"></label>
+    <label>Kürzel für Inventar-Nr.<input name="kuerzel" maxlength="6" placeholder="leer = automatisch" style="text-transform:uppercase"></label>
+    <label>Bezeichnung<input name="bezeichnung"></label>
+    <label>Typ<select name="typ"></select></label>
+    <label>Kolonne / Fahrer<input name="fahrer"></label>
+  </div>
+  <div class="raster">
+    <label>TÜV (HU) fällig – Monat/Jahr<input type="month" name="tuev"></label>
+    <label id="fzSpFeld">Sicherheitsprüfung (SP) – Monat/Jahr<input type="month" name="sp"></label>
+  </div>
+  <div id="fzFarbFeld"><label>Farbe (Kennung für Sägen &amp; Laubbläser)</label><div class="farbwahl" id="farbWahl"></div>
+    <label>Notiz<textarea name="notiz"></textarea></label></div>
+  <div class="fuss"><button type="button" class="btn gefahr" id="fzLoeschen" style="margin-right:auto">Löschen</button>
+    <button type="button" class="btn neben" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn">Speichern</button></div>
+</form></dialog>
+
+<dialog id="dlgUmsetzen"><form method="dialog">
+  <h3 id="umTitel">Umsetzen</h3><p class="hinweis" id="umText"></p>
+  <div class="ziele" id="umZiele"></div>
+  <div class="fuss"><button class="btn neben">Abbrechen</button></div>
+</form></dialog>
+
+<dialog id="dlgDefekt"><form id="formDefekt">
+  <h3>Defekt melden</h3><p class="hinweis" id="defText"></p>
+  <label>Was ist kaputt?<textarea name="text" required placeholder="z. B. Kette springt ab, Starter gerissen"></textarea></label>
+  <div class="fuss"><button type="button" class="btn neben" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn" style="background:var(--rot);border-color:var(--rot)">Defekt melden</button></div>
+</form></dialog>
+
+<dialog id="dlgErsatzteil"><form id="formErsatzteil">
+  <h3 id="etTitel">Ersatzteil</h3>
+  <div class="raster">
+    <label class="voll">Bezeichnung *<input name="bezeichnung" required placeholder="z. B. Ölfilter, Bremsbeläge vorne"></label>
+    <label>Artikel-Nr.<input name="artikelnr"></label>
+    <label>Hersteller / Lieferant<input name="hersteller"></label>
+    <label>Menge / Größe<input name="menge"></label>
+    <label class="voll">Notiz<textarea name="notiz"></textarea></label>
+  </div>
+  <div class="fuss"><button type="button" class="btn gefahr" id="etLoeschen" style="margin-right:auto">Löschen</button>
+    <button type="button" class="btn neben" onclick="this.closest('dialog').close()">Abbrechen</button><button class="btn">Speichern</button></div>
+</form></dialog>
+
+<dialog id="dlgHolen"><form method="dialog">
+  <h3 id="hoTitel">Gerät hierher holen</h3>
+  <input id="hoSuche" placeholder="Suchen …" style="margin-top:6px">
+  <div class="ziele" id="hoListe"></div>
+  <div class="fuss"><button class="btn neben">Schließen</button></div>
+</form></dialog>
+
+<div id="druck"></div>
+<div id="toast"></div>
+
+<script src="pocketbase.umd.js"></script>
+<script>
+"use strict";
+const pb = new PocketBase(location.origin);
+pb.autoCancellation(false);
+
+/* ---------- Konstanten ---------- */
+const KATEGORIEN = ["Motorsäge", "Hochentaster", "Laubbläser", "Heckenschere", "Freischneider", "Motorsense",
+  "Stubbenfräse", "Seilwinde / Forstwinde", "Akku / Ladegerät", "Abseil- / Rigging-Material", "Sonstiges"];
+const KAT_KUERZEL = { "Motorsäge": "MS", "Top-Handle-Säge (Kletter-Säge)": "TH", "Hochentaster": "HE", "Laubbläser": "LB", "Laubsauger": "LS",
+  "Heckenschere": "HS", "Freischneider": "FS", "Motorsense": "SE", "Astschere (Akku)": "AS", "Häcksler": "HA", "Stubbenfräse": "SF",
+  "Seilwinde / Forstwinde": "SW", "Spalter": "SP", "Trennschleifer": "TS", "Stromerzeuger": "SG", "Akku / Ladegerät": "AK",
+  "Kletterausrüstung (PSA)": "PSA", "Abseil- / Rigging-Material": "RG", "Sonstiges": "SO" };
+const ANTRIEBE = ["", "Benzin (2-Takt)", "Benzin (4-Takt)", "Akku", "Elektro (230 V)", "Diesel", "Hydraulik", "Ohne Motor"];
+const STATUS = ["Einsatzbereit", "In Reparatur", "Defekt", "Ausgemustert"];
+const TYPEN = ["Pritsche", "Kipper", "LKW", "Transporter", "Trecker", "Fällkran", "Hubarbeitsbühne", "Anhänger", "Pkw", "Sonstiges"];
+const FARBEN = [["Lila","#7b3fb5"],["Dunkelblau","#1b2f86"],["Hellblau","#4aa8e8"],["Türkis","#16a3a3"],["Grün","#2a9d3a"],["Gelb","#f5d000"],
+  ["Orange","#f08a00"],["Rot","#d62828"],["Pink","#e85aa8"],["Braun","#7a4a21"],["Grau","#8a8a8a"],["Weiß","#ffffff"],["Schwarz","#111111"]];
+const FARB_KAT = /säge|laubbl/i;
+const ROLLEN = { "": "– keine –", mitarbeiter: "Mitarbeiter", schlosser: "Schlosser", admin: "Admin" };
+
+let D = { fz: [], ma: [], et: [], vl: [] };
+let ansicht = "fahrzeuge", offenFz = null;
+
+/* ---------- Hilfen ---------- */
+const $ = id => document.getElementById(id);
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("da"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("da"), 2200); }
+function fehler(e) {
+  console.error(e);
+  const d = e && e.response && e.response.data;
+  const felder = d ? Object.entries(d).map(([k, v]) => k + ": " + (v.message || v)).join("\n") : "";
+  if (e && (e.status === 403 || e.status === 404) && !felder) return alert("Das darfst du mit deiner Berechtigung nicht.");
+  if (felder.includes("unique") || felder.includes("eindeutig")) return alert("Diesen Eintrag gibt es schon (Kennzeichen oder Inventar-Nr. doppelt).");
+  alert("Hat nicht geklappt." + (felder ? "\n\n" + felder : e && e.status === 0 ? "\n\nKeine Verbindung zum Server." : ""));
+}
+function heute() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+function monatDE(s) { if (!s) return ""; const [j, m] = s.split("-"); return `${m}/${j}`; }
+function datumDE(s) { if (!s) return ""; const [j, m, t] = s.slice(0, 10).split("-"); return `${t}.${m}.${j}`; }
+const rolle = () => (pb.authStore.record && pb.authStore.record.rolle) || "";
+const istAdmin = () => rolle() === "admin";
+const istSchlosser = () => rolle() === "schlosser" || rolle() === "admin";
+function fzVon(id) { return D.fz.find(f => f.id === id); }
+function fzName(id) { const f = fzVon(id); return f ? f.kennzeichen + (f.bezeichnung ? " – " + f.bezeichnung : "") : "Lager / Werkstatt"; }
+function punkt(id) { const f = fzVon(id); return f && f.farbe ? `<span class="punkt" style="background:${esc(f.farbe)}" title="${esc(f.farbname)}"></span>` : ""; }
+function geraetPunkt(m) { return FARB_KAT.test(m.kategorie || "") ? punkt(m.fahrzeug) : ""; }
+function sortFz() { return [...D.fz].sort((a, b) => a.kennzeichen.localeCompare(b.kennzeichen, "de")); }
+function maVon(fid) { return D.ma.filter(m => (m.fahrzeug || "") === fid && m.status !== "Ausgemustert").sort((a, b) => a.inventar.localeCompare(b.inventar, "de", { numeric: true })); }
+function kuerzelAbleiten(kz) { const t = String(kz || "").toUpperCase().split(/[\s-]+/).map(x => x.replace(/[^A-Z0-9ÄÖÜ]/g, "")).filter(Boolean); return (t[t.length - 1] || "F").slice(0, 6); }
+function fzKuerzel(id) { const f = fzVon(id); return f ? (f.kuerzel || kuerzelAbleiten(f.kennzeichen)) : "LA"; }
+function freiesKuerzel(w, ohne) { const b = new Set(D.fz.filter(f => f.id !== ohne && f.kuerzel).map(f => f.kuerzel)); b.add("LA"); if (!b.has(w)) return w; for (let i = 2; ; i++) if (!b.has(w + i)) return w + i; }
+function katKuerzel(k) { return KAT_KUERZEL[k] || String(k || "").toUpperCase().replace(/[^A-ZÄÖÜ]/g, "").slice(0, 2) || "SO"; }
+function naechsteInventar(fid, kat, ohne) {
+  const pre = `${fzKuerzel(fid)}-${katKuerzel(kat)}-`; let max = 0;
+  for (const m of D.ma) { if (m.id === ohne) continue; const i = String(m.inventar).toUpperCase(); if (i.startsWith(pre)) { const n = parseInt(i.slice(pre.length), 10); if (n > max) max = n; } }
+  return pre + String(max + 1).padStart(2, "0");
+}
+function frist(text, wert) {
+  if (!wert) return null;
+  const [j, mo] = wert.split("-").map(Number), tage = Math.round((new Date(j, mo, 0) - heute()) / 864e5), t = monatDE(wert);
+  if (tage < 0) return { k: "rot", t: `${text} überfällig ${t}` };
+  if (tage <= 45) return { k: "gelb", t: `${text} fällig ${t}` };
+  return { k: "", t: `${text} ${t}` };
+}
+function fristen(f) { return [frist("TÜV", f.tuev), f.typ === "Hubarbeitsbühne" ? frist("SP", f.sp) : null].filter(Boolean); }
+function marken(f) { return fristen(f).map(x => `<span class="marke ${x.k}">${esc(x.t)}</span>`).join(" "); }
+function statusMarke(m) {
+  const k = { "Einsatzbereit": "", "In Reparatur": "gelb", "Defekt": "rot", "Ausgemustert": "grau" }[m.status] ?? "";
+  return m.status && m.status !== "Einsatzbereit" ? `<span class="marke ${k}">${esc(m.status)}</span>` : "";
+}
+function optionen(sel, liste, wert) {
+  sel.innerHTML = liste.map(o => Array.isArray(o) ? `<option value="${esc(o[0])}">${esc(o[1])}</option>` : `<option value="${esc(o)}">${esc(o || "– bitte wählen –")}</option>`).join("");
+  if (wert !== undefined) sel.value = wert;
+}
+function fzOptionen() { return sortFz().map(f => [f.id, f.kennzeichen + (f.bezeichnung ? " – " + f.bezeichnung : "")]).concat([["", "Lager / Werkstatt"]]); }
+
+/* ---------- Anmeldung ---------- */
+let registrieren = false;
+$("anmWechsel").onclick = () => {
+  registrieren = !registrieren;
+  $("anmTitel").textContent = registrieren ? "Neu registrieren" : "Anmelden";
+  $("anmKnopf").textContent = registrieren ? "Registrieren" : "Anmelden";
+  $("anmWechsel").textContent = registrieren ? "Ich habe schon ein Konto" : "Neu registrieren";
+  $("feldName").style.display = registrieren ? "" : "none";
+  $("formAnmelden").name.required = registrieren;
+};
+$("formAnmelden").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target, email = f.email.value.trim().toLowerCase(), pw = f.passwort.value;
+  try {
+    if (registrieren) await pb.collection("users").create({ name: f.name.value.trim(), email, password: pw, passwordConfirm: pw, emailVisibility: true });
+    await pb.collection("users").authWithPassword(email, pw);
+    f.reset(); start();
+  } catch (err) {
+    if (!registrieren && err.status === 400) alert("E-Mail oder Passwort falsch.");
+    else if (registrieren && JSON.stringify(err.response || "").includes("email")) alert("Diese E-Mail ist schon registriert oder ungültig. Bitte anmelden.");
+    else fehler(err);
+  }
+});
+function abmelden() { pb.realtime.unsubscribe(); pb.authStore.clear(); start(); }
+async function pruefeFreigabe() { try { await pb.collection("users").authRefresh(); } catch (e) { return abmelden(); } start(); }
+
+/* ---------- Start & Navigation ---------- */
+function zeigeSection(id) { document.querySelectorAll("main > section").forEach(s => s.classList.toggle("aktiv", s.id === "s-" + id)); }
+async function start() {
+  const angemeldet = pb.authStore.isValid && pb.authStore.record;
+  $("btnAbmelden").style.display = angemeldet ? "" : "none";
+  $("nav").style.display = "none";
+  if (!angemeldet) { $("wer").textContent = "Geräteverwaltung"; return zeigeSection("anmelden"); }
+  try { await pb.collection("users").authRefresh(); } catch (e) { if (e.status === 401 || e.status === 404) { pb.authStore.clear(); return start(); } }
+  const ich = pb.authStore.record;
+  $("wer").textContent = `${ich.name || ich.email} · ${ROLLEN[ich.rolle || ""]}`;
+  if (!ich.rolle) return zeigeSection("warten");
+  const tabs = [["fahrzeuge", "Fahrzeuge"], ["maschinen", "Maschinen"], ["verlauf", "Verlauf"]]
+    .concat(istAdmin() ? [["benutzer", "Benutzer"], ["daten", "Daten"]] : []);
+  $("nav").innerHTML = tabs.map(([k, t]) => `<button data-k="${k}">${t}</button>`).join("");
+  $("nav").style.display = "";
+  $("nav").onclick = async e => { const b = e.target.closest("button"); if (!b) return; ansicht = b.dataset.k; offenFz = null; zeigen(); if (ansicht === "benutzer") { await laden(); zeigen(); } };
+  optionen($("filterStatus"), [["", "Alle Status"]].concat(STATUS.map(s => [s, s])));
+  await laden();
+  for (const c of ["fahrzeuge", "maschinen", "ersatzteile", "verlauf"].concat(istAdmin() ? ["users"] : [])) pb.collection(c).subscribe("*", () => spaeterLaden()).catch(() => {});
+  zeigen();
+}
+let ladeTimer;
+function spaeterLaden() { clearTimeout(ladeTimer); ladeTimer = setTimeout(async () => { await laden(); zeigen(); }, 300); }
+async function laden() {
+  try {
+    const [fz, ma, et, vl] = await Promise.all([
+      pb.collection("fahrzeuge").getFullList(), pb.collection("maschinen").getFullList(),
+      pb.collection("ersatzteile").getFullList({ sort: "bezeichnung" }), pb.collection("verlauf").getList(1, 300, { sort: "-created" })]);
+    D = { fz, ma, et, vl: vl.items };
+    if (istAdmin()) D.us = await pb.collection("users").getFullList({ sort: "name" });
+  } catch (e) { fehler(e); }
+}
+function zeigen() {
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("aktiv", b.dataset.k === ansicht));
+  zeigeSection(ansicht);
+  if (ansicht === "fahrzeuge") offenFz === null ? zeigeFahrzeuge() : zeigeFahrzeug(offenFz);
+  if (ansicht === "maschinen") zeigeMaschinen();
+  if (ansicht === "verlauf") zeigeVerlauf();
+  if (ansicht === "benutzer") zeigeBenutzer();
+}
+
+/* ---------- Fahrzeuge ---------- */
+function zeigeFahrzeuge() {
+  const defekt = D.ma.filter(m => m.status === "Defekt").length, faellig = D.fz.filter(f => fristen(f).some(x => x.k)).length;
+  const kachel = (f, id) => {
+    const ms = maVon(id), def = ms.filter(m => m.status === "Defekt" || m.status === "In Reparatur").length;
+    return `<div class="fzkachel" onclick="oeffneFz('${id}')">
+      <div class="kz">${f ? punkt(id) + esc(f.kennzeichen) : "Lager / Werkstatt"}</div>
+      <div class="info">${esc(f ? [f.bezeichnung, f.typ, f.fahrer && f.fahrer !== "-" ? f.fahrer : ""].filter(Boolean).join(" · ") : "nicht auf Fahrzeug")} · ${ms.length} Geräte</div>
+      <div style="margin-top:4px">${f ? marken(f) : ""} ${def ? `<span class="marke rot">${def} defekt / Reparatur</span>` : ""}</div></div>`;
+  };
+  $("s-fahrzeuge").innerHTML = `
+    ${defekt || faellig ? `<div class="karte" style="border-color:#e8b6b1">${defekt ? `<b>${defekt}</b> Gerät(e) defekt gemeldet. ` : ""}${faellig ? `<b>${faellig}</b> Fahrzeug(e) mit TÜV/SP fällig.` : ""}</div>` : ""}
+    <div class="zeile">${istAdmin() ? `<button class="btn" onclick="fahrzeugDialog()">+ Fahrzeug</button>` : ""}
+      <button class="btn neben" onclick="drucken()">Alle Listen drucken</button></div>
+    <div class="fzliste">${sortFz().map(f => kachel(f, f.id)).join("")}${kachel(null, "")}</div>`;
+}
+function oeffneFz(id) { offenFz = id; zeigen(); window.scrollTo(0, 0); }
+function geraetZeile(m, mitOrt) {
+  const w = v => v && v.trim() !== "-" ? v : "";
+  const det = [[m.hersteller, m.modell].filter(Boolean).join(" "), w(m.groesse), w(m.seriennr) ? "SN " + m.seriennr : ""].filter(Boolean).join(" · ");
+  return `<div class="geraet"><div class="txt">
+      <div>${geraetPunkt(m)}<span class="inv">${esc(m.inventar)}</span> · ${esc(m.kategorie)} ${statusMarke(m)}</div>
+      ${det ? `<div class="det">${esc(det)}</div>` : ""}
+      ${m.defektNotiz ? `<div class="det" style="color:var(--rot)">Defekt: ${esc(m.defektNotiz)}</div>` : ""}
+      ${mitOrt ? `<div class="det">${punkt(m.fahrzeug)}${esc(fzName(m.fahrzeug))}</div>` : ""}
+      ${m.pruefNaechste ? `<div class="det">Nächste Prüfung ${datumDE(m.pruefNaechste)}</div>` : ""}</div>
+    <div class="knoepfe">
+      ${m.status !== "Ausgemustert" ? `<button class="klein" onclick="umsetzenDialog('${m.id}')">umsetzen</button>` : ""}
+      ${m.status !== "Defekt" && m.status !== "Ausgemustert" ? `<button class="klein rot" onclick="defektDialog('${m.id}')">defekt</button>` : ""}
+      ${istSchlosser() ? `<button class="klein" onclick="maschineDialog('${m.id}')">bearbeiten</button>` : ""}</div></div>`;
+}
+function zeigeFahrzeug(id) {
+  const f = fzVon(id);
+  if (id && !f) { offenFz = null; return zeigeFahrzeuge(); }
+  const ms = maVon(id), et = D.et.filter(e => e.fahrzeug === id);
+  $("s-fahrzeuge").innerHTML = `
+    <div class="zeile"><button class="btn neben" onclick="offenFz=null;zeigen()">← Alle Fahrzeuge</button></div>
+    <div class="karte"><h2 style="margin:0">${f ? punkt(id) + esc(f.kennzeichen) : "Lager / Werkstatt"}</h2>
+      <div class="hinweis">${f ? esc([f.bezeichnung, f.typ, f.fahrer && f.fahrer !== "-" ? f.fahrer : "", "Kürzel " + fzKuerzel(id), f.farbname ? "Farbe " + f.farbname : ""].filter(Boolean).join(" · ")) : "Geräte, die auf keinem Fahrzeug sind"}</div>
+      ${f ? `<div style="margin-top:6px">${marken(f)}</div>` : ""}${f && f.notiz ? `<div class="hinweis" style="margin-top:6px">${esc(f.notiz)}</div>` : ""}
+      <div class="zeile" style="margin:10px 0 0">
+        ${f && istAdmin() ? `<button class="klein" onclick="fahrzeugDialog('${id}')">Fahrzeug bearbeiten</button>` : ""}
+        ${f && rolle() === "schlosser" ? `<button class="klein" onclick="fahrzeugDialog('${id}')">TÜV / SP eintragen</button>` : ""}
+        <button class="klein" onclick="drucken('${id}')">Liste drucken</button></div></div>
+    <h3>Geräte (${ms.length})</h3>
+    <div class="zeile">${istSchlosser() ? `<button class="btn" onclick="maschineDialog(null,'${id}')">+ Maschine erfassen</button>` : ""}
+      <button class="btn neben" onclick="holenDialog('${id}')">Gerät hierher holen</button></div>
+    <div class="liste">${ms.map(m => geraetZeile(m)).join("") || `<div class="leer">Keine Geräte.</div>`}</div>
+    ${f ? `<h3>Ersatzteile (${et.length})</h3>
+      ${istSchlosser() ? `<div class="zeile"><button class="btn" onclick="ersatzteilDialog(null,'${id}')">+ Ersatzteil</button></div>` : ""}
+      <div class="wrap"><table><thead><tr><th>Teil</th><th>Artikel-Nr.</th><th>Hersteller</th><th>Menge</th><th></th></tr></thead><tbody>
+      ${et.map(e => `<tr><td><b>${esc(e.bezeichnung)}</b>${e.notiz ? `<br><small class="hinweis">${esc(e.notiz)}</small>` : ""}</td><td>${esc(e.artikelnr)}</td><td>${esc(e.hersteller)}</td><td>${esc(e.menge)}</td>
+        <td>${istSchlosser() ? `<button class="klein" onclick="ersatzteilDialog('${e.id}')">ändern</button>` : ""}</td></tr>`).join("")
+        || `<tr><td colspan="5" class="hinweis">Noch keine Ersatzteile eingetragen.</td></tr>`}</tbody></table></div>` : ""}`;
+}
+
+/* ---------- Maschinen ---------- */
+$("suche").oninput = () => zeigeMaschinen(); $("filterStatus").onchange = () => zeigeMaschinen();
+function zeigeMaschinen() {
+  $("maschinenKnoepfe").innerHTML = istSchlosser() ? `<button class="btn" onclick="maschineDialog()">+ Maschine erfassen</button>` : "";
+  const q = $("suche").value.trim().toLowerCase(), st = $("filterStatus").value;
+  const l = D.ma.filter(m => (st ? m.status === st : m.status !== "Ausgemustert") &&
+    (!q || [m.inventar, m.kategorie, m.hersteller, m.modell, m.seriennr, m.notiz, fzName(m.fahrzeug)].join(" ").toLowerCase().includes(q)))
+    .sort((a, b) => a.inventar.localeCompare(b.inventar, "de", { numeric: true }));
+  $("maschinenListe").innerHTML = l.slice(0, 300).map(m => geraetZeile(m, true)).join("") || `<div class="leer">Keine Maschinen gefunden.</div>`;
+}
+
+/* ---------- Umsetzen / Holen / Defekt ---------- */
+let umMid;
+function umsetzenDialog(mid) {
+  const m = D.ma.find(x => x.id === mid); umMid = mid;
+  $("umTitel").textContent = `${m.inventar} umsetzen`;
+  $("umText").textContent = `${m.kategorie} ${[m.hersteller, m.modell].filter(Boolean).join(" ")} · jetzt: ${fzName(m.fahrzeug)}`;
+  $("umZiele").innerHTML = fzOptionen().map(([id, t]) => `<button type="button" class="${(m.fahrzeug || "") === id ? "jetzt" : ""}" onclick="umsetzen('${id}')">${punkt(id)}${esc(t)}${(m.fahrzeug || "") === id ? " <small>(aktuell)</small>" : ""}</button>`).join("");
+  $("dlgUmsetzen").showModal();
+}
+async function umsetzen(ziel, mid) {
+  const m = D.ma.find(x => x.id === (mid || umMid));
+  if ((m.fahrzeug || "") === ziel) return $("dlgUmsetzen").close();
+  try { await pb.collection("maschinen").update(m.id, { fahrzeug: ziel }); $("dlgUmsetzen").close(); toast(`${m.inventar} → ${fzName(ziel)}`); await laden(); zeigen(); }
+  catch (e) { fehler(e); }
+}
+let hoZiel;
+function holenDialog(fid) {
+  hoZiel = fid; $("hoTitel").textContent = "Gerät holen auf " + fzName(fid); $("hoSuche").value = ""; holenListe(); $("dlgHolen").showModal();
+}
+$("hoSuche").oninput = holenListe;
+function holenListe() {
+  const q = $("hoSuche").value.trim().toLowerCase();
+  const l = D.ma.filter(m => (m.fahrzeug || "") !== hoZiel && m.status !== "Ausgemustert" &&
+    (!q || [m.inventar, m.kategorie, m.hersteller, m.modell, m.seriennr, fzName(m.fahrzeug)].join(" ").toLowerCase().includes(q)))
+    .sort((a, b) => a.inventar.localeCompare(b.inventar, "de", { numeric: true })).slice(0, 80);
+  $("hoListe").innerHTML = l.map(m => `<button type="button" onclick="umsetzen(hoZiel,'${m.id}').then(holenListe)">${geraetPunkt(m)}<b>${esc(m.inventar)}</b> · ${esc(m.kategorie)} ${esc(m.modell)}<br><small class="hinweis">jetzt: ${esc(fzName(m.fahrzeug))}</small></button>`).join("") || `<div class="leer">Nichts gefunden.</div>`;
+}
+let defMid;
+function defektDialog(mid) { const m = D.ma.find(x => x.id === mid); defMid = mid; $("formDefekt").reset(); $("defText").textContent = `${m.inventar} · ${m.kategorie} ${m.modell || ""}`; $("dlgDefekt").showModal(); }
+$("formDefekt").addEventListener("submit", async e => {
+  e.preventDefault();
+  try { await pb.collection("maschinen").update(defMid, { status: "Defekt", defektNotiz: e.target.text.value.trim() }); $("dlgDefekt").close(); toast("Defekt gemeldet"); await laden(); zeigen(); }
+  catch (err) { fehler(err); }
+});
+
+/* ---------- Maschine anlegen / bearbeiten (Schlosser, Admin) ---------- */
+function maschineDialog(mid, vorFz) {
+  const f = $("formMaschine"), m = D.ma.find(x => x.id === mid);
+  f.reset(); f.dataset.mid = mid || "";
+  const kats = m && m.kategorie && !KATEGORIEN.includes(m.kategorie) ? KATEGORIEN.concat(m.kategorie) : KATEGORIEN;
+  optionen(f.kategorie, kats); optionen(f.antrieb, ANTRIEBE); optionen(f.status, STATUS); optionen(f.fahrzeug, fzOptionen());
+  $("maTitel").textContent = m ? `${m.inventar} bearbeiten` : "Maschine erfassen";
+  $("maLoeschen").style.display = m && istAdmin() ? "" : "none";
+  if (m) { for (const k of ["inventar", "kategorie", "hersteller", "modell", "seriennr", "antrieb", "kauf", "groesse", "status", "pruefLetzte", "pruefNaechste", "notiz", "defektNotiz"]) f[k].value = (m[k] || "").slice(0, k.startsWith("pruef") ? 10 : 9999); f.fahrzeug.value = m.fahrzeug || ""; }
+  else { f.fahrzeug.value = vorFz ?? (offenFz || ""); f.status.value = "Einsatzbereit"; }
+  invVorschlag(); $("dlgMaschine").showModal();
+}
+function invVorschlag() { const f = $("formMaschine"); f.inventar.placeholder = "automatisch: " + naechsteInventar(f.fahrzeug.value, f.kategorie.value, f.dataset.mid); }
+["kategorie", "fahrzeug"].forEach(n => $("formMaschine")[n].addEventListener("change", invVorschlag));
+$("formMaschine").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target, mid = f.dataset.mid, d = {};
+  for (const k of ["kategorie", "hersteller", "modell", "seriennr", "antrieb", "kauf", "groesse", "fahrzeug", "status", "pruefLetzte", "pruefNaechste", "notiz", "defektNotiz"]) d[k] = f[k].value.trim();
+  d.inventar = f.inventar.value.trim().toUpperCase() || naechsteInventar(d.fahrzeug, d.kategorie, mid);
+  if (d.seriennr && d.seriennr !== "-") { const dop = D.ma.find(x => x.id !== mid && x.seriennr === d.seriennr); if (dop && !confirm(`Die Seriennummer gibt es schon bei ${dop.inventar}. Trotzdem speichern?`)) return; }
+  try {
+    if (mid) await pb.collection("maschinen").update(mid, d); else await pb.collection("maschinen").create(d);
+    $("dlgMaschine").close(); toast(`${d.inventar} gespeichert`); await laden(); zeigen();
+  } catch (err) { fehler(err); }
+});
+$("maLoeschen").onclick = async () => {
+  const mid = $("formMaschine").dataset.mid, m = D.ma.find(x => x.id === mid);
+  if (!confirm(`${m.inventar} endgültig löschen?\n\nBesser: Status „Ausgemustert“.`)) return;
+  try { await pb.collection("maschinen").delete(mid); $("dlgMaschine").close(); toast("Gelöscht"); await laden(); zeigen(); } catch (e) { fehler(e); }
+};
+
+/* ---------- Fahrzeug (Admin alles, Schlosser TÜV/SP) ---------- */
+function fahrzeugDialog(fid) {
+  const f = $("formFahrzeug"), fz = fzVon(fid), admin = istAdmin();
+  f.reset(); f.dataset.fid = fid || ""; optionen(f.typ, TYPEN);
+  for (const k of ["kennzeichen", "kuerzel", "bezeichnung", "typ", "fahrer", "tuev", "sp", "notiz"]) if (fz) f[k].value = fz[k] || "";
+  f.dataset.farbe = fz ? fz.farbe || "" : ""; f.dataset.farbname = fz ? fz.farbname || "" : "";
+  $("fzTitel").textContent = !fz ? "Fahrzeug anlegen" : admin ? `${fz.kennzeichen} bearbeiten` : `${fz.kennzeichen} – TÜV / SP`;
+  $("fzAdminFelder").style.display = admin ? "" : "none"; $("fzFarbFeld").style.display = admin ? "" : "none";
+  $("fzLoeschen").style.display = fz && admin ? "" : "none";
+  spFeld(); farbWahl(); $("dlgFahrzeug").showModal();
+}
+function spFeld() { const f = $("formFahrzeug"); $("fzSpFeld").style.display = f.typ.value === "Hubarbeitsbühne" ? "" : "none"; }
+$("formFahrzeug").typ.addEventListener("change", spFeld);
+function farbWahl() {
+  const f = $("formFahrzeug"), akt = f.dataset.farbe;
+  const bei = n => D.fz.find(x => x.farbname === n && x.id !== f.dataset.fid);
+  $("farbWahl").innerHTML = `<button type="button" data-h="" class="${akt ? "" : "an"}">keine</button>` +
+    FARBEN.map(([n, h]) => `<button type="button" data-h="${h}" data-n="${n}" class="${akt === h ? "an" : ""}" title="${bei(n) ? "schon bei " + esc(bei(n).kennzeichen) : ""}"><span class="punkt" style="background:${h}"></span>${n}${bei(n) ? " *" : ""}</button>`).join("") +
+    (akt && !FARBEN.some(x => x[1] === akt) ? `<button type="button" class="an" data-h="${esc(akt)}" data-n="${esc(f.dataset.farbname)}"><span class="punkt" style="background:${esc(akt)}"></span>${esc(f.dataset.farbname)}</button>` : "") +
+    `<label style="margin:0;display:flex;align-items:center;gap:4px">eigene: <input type="color" id="farbEigen" style="width:40px;padding:0;height:30px"></label>`;
+}
+$("farbWahl").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const f = $("formFahrzeug"); f.dataset.farbe = b.dataset.h; f.dataset.farbname = b.dataset.n || ""; farbWahl(); });
+$("farbWahl").addEventListener("change", e => { if (e.target.id !== "farbEigen") return; const f = $("formFahrzeug"); f.dataset.farbe = e.target.value; f.dataset.farbname = prompt("Name der Farbe:", "") || "Eigene Farbe"; farbWahl(); });
+$("formFahrzeug").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target, fid = f.dataset.fid;
+  let d = { tuev: f.tuev.value, sp: f.typ.value === "Hubarbeitsbühne" ? f.sp.value : "" };
+  if (istAdmin()) {
+    const kz = f.kennzeichen.value.trim().toUpperCase();
+    if (!kz) return alert("Bitte ein Kennzeichen eingeben.");
+    const kue = f.kuerzel.value.trim().toUpperCase().replace(/[^A-Z0-9ÄÖÜ]/g, "");
+    if (kue && (kue === "LA" || D.fz.some(x => x.kuerzel === kue && x.id !== fid))) return alert(`Das Kürzel „${kue}“ ist schon vergeben.`);
+    d = { ...d, kennzeichen: kz, kuerzel: kue || freiesKuerzel(kuerzelAbleiten(kz), fid), bezeichnung: f.bezeichnung.value.trim(), typ: f.typ.value,
+      fahrer: f.fahrer.value.trim(), notiz: f.notiz.value.trim(), farbe: f.dataset.farbe || "", farbname: f.dataset.farbe ? f.dataset.farbname : "" };
+  }
+  try {
+    if (fid) await pb.collection("fahrzeuge").update(fid, d); else await pb.collection("fahrzeuge").create(d);
+    $("dlgFahrzeug").close(); toast("Fahrzeug gespeichert"); await laden(); zeigen();
+  } catch (err) { fehler(err); }
+});
+$("fzLoeschen").onclick = async () => {
+  const fid = $("formFahrzeug").dataset.fid, fz = fzVon(fid), n = D.ma.filter(m => m.fahrzeug === fid).length;
+  if (!confirm(`${fz.kennzeichen} löschen?` + (n ? `\n\n${n} Geräte kommen ins Lager. Ersatzteile werden mit gelöscht.` : ""))) return;
+  try {
+    for (const m of D.ma.filter(m => m.fahrzeug === fid)) await pb.collection("maschinen").update(m.id, { fahrzeug: "" });
+    await pb.collection("fahrzeuge").delete(fid); $("dlgFahrzeug").close(); offenFz = null; toast("Fahrzeug gelöscht"); await laden(); zeigen();
+  } catch (e) { fehler(e); }
+};
+
+/* ---------- Ersatzteile ---------- */
+function ersatzteilDialog(eid, fid) {
+  const f = $("formErsatzteil"), et = D.et.find(x => x.id === eid);
+  f.reset(); f.dataset.eid = eid || ""; f.dataset.fid = et ? et.fahrzeug : fid;
+  if (et) for (const k of ["bezeichnung", "artikelnr", "hersteller", "menge", "notiz"]) f[k].value = et[k] || "";
+  $("etTitel").textContent = (et ? "Ersatzteil ändern" : "Ersatzteil anlegen") + " · " + fzName(f.dataset.fid);
+  $("etLoeschen").style.display = et ? "" : "none"; $("dlgErsatzteil").showModal();
+}
+$("formErsatzteil").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target, d = { fahrzeug: f.dataset.fid };
+  for (const k of ["bezeichnung", "artikelnr", "hersteller", "menge", "notiz"]) d[k] = f[k].value.trim();
+  try { if (f.dataset.eid) await pb.collection("ersatzteile").update(f.dataset.eid, d); else await pb.collection("ersatzteile").create(d);
+    $("dlgErsatzteil").close(); toast("Ersatzteil gespeichert"); await laden(); zeigen(); } catch (err) { fehler(err); }
+});
+$("etLoeschen").onclick = async () => {
+  if (!confirm("Ersatzteil löschen?")) return;
+  try { await pb.collection("ersatzteile").delete($("formErsatzteil").dataset.eid); $("dlgErsatzteil").close(); await laden(); zeigen(); } catch (e) { fehler(e); }
+};
+
+/* ---------- Verlauf ---------- */
+function zeigeVerlauf() {
+  $("verlaufTab").innerHTML = D.vl.map(v => `<tr><td>${new Date(v.zeit || v.created).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}</td>
+    <td><b>${esc(v.inventar)}</b> ${esc(v.kategorie)}</td><td>${esc(v.art)}</td><td>${esc(v.von)}</td><td>${esc(v.nach)}</td><td>${esc(v.wer)}</td></tr>`).join("")
+    || `<tr><td colspan="6" class="hinweis">Noch nichts passiert.</td></tr>`;
+}
+
+/* ---------- Benutzer (Admin) ---------- */
+function zeigeBenutzer() {
+  const ich = pb.authStore.record.id;
+  $("benutzerTab").innerHTML = (D.us || []).map(u => `<tr><td><b>${esc(u.name || "–")}</b>${!u.rolle ? ` <span class="marke gelb">wartet</span>` : ""}</td><td>${esc(u.email)}</td>
+    <td><select onchange="rolleSetzen('${u.id}', this.value)" ${u.id === ich ? "disabled" : ""}>${Object.entries(ROLLEN).map(([k, t]) => `<option value="${k}" ${(u.rolle || "") === k ? "selected" : ""}>${t}</option>`).join("")}</select></td>
+    <td>${u.id !== ich ? `<button class="klein rot" onclick="benutzerLoeschen('${u.id}')">entfernen</button>` : "(du)"}</td></tr>`).join("");
+}
+async function rolleSetzen(id, r) {
+  if (r === "admin" && !confirm("Admin darf alles, auch Benutzer und Löschen. Wirklich Admin geben?")) return zeigeBenutzer();
+  try { await pb.collection("users").update(id, { rolle: r }); toast("Rolle gespeichert"); await laden(); zeigeBenutzer(); } catch (e) { fehler(e); }
+}
+async function benutzerLoeschen(id) {
+  const u = D.us.find(x => x.id === id);
+  if (!confirm(`${u.name || u.email} entfernen? Der Zugang ist dann weg.`)) return;
+  try { await pb.collection("users").delete(id); await laden(); zeigeBenutzer(); } catch (e) { fehler(e); }
+}
+
+/* ---------- Daten (Admin) ---------- */
+$("importDatei").addEventListener("change", async e => {
+  const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+  let d; try { d = JSON.parse(await file.text()); } catch (_) { return alert("Keine gültige Datei."); }
+  if (!Array.isArray(d.fahrzeuge) || !Array.isArray(d.maschinen)) return alert("Das ist keine Sicherung aus der Büro-Seite.");
+  if (!confirm(`${d.fahrzeuge.length} Fahrzeuge und ${d.maschinen.length} Maschinen übernehmen?\nVorhandene Kennzeichen und Inventar-Nummern werden übersprungen.`)) return;
+  const zuordnung = {}; let nf = 0, nm = 0, nv = 0; const fehlerListe = [];
+  toast("Übernehme …");
+  for (const f of d.fahrzeuge) {
+    const da = D.fz.find(x => x.kennzeichen.toUpperCase() === String(f.kennzeichen).toUpperCase());
+    if (da) { zuordnung[f.id] = da.id; continue; }
+    try {
+      const n = await pb.collection("fahrzeuge").create({ kennzeichen: String(f.kennzeichen).toUpperCase(), kuerzel: f.kuerzel || "", bezeichnung: f.bezeichnung || "", typ: f.typ || "",
+        fahrer: f.fahrer || "", tuev: f.tuev || "", sp: f.sp || "", farbe: f.farbe || "", farbname: f.farbname || "", notiz: f.notiz || "", altId: f.id });
+      zuordnung[f.id] = n.id; D.fz.push(n); nf++;
+    } catch (err) { fehlerListe.push(f.kennzeichen); }
+  }
+  const vorhanden = new Set(D.ma.map(m => m.inventar.toUpperCase()));
+  for (const m of d.maschinen) {
+    if (vorhanden.has(String(m.inventar).toUpperCase())) continue;
+    try {
+      await pb.collection("maschinen").create({ inventar: String(m.inventar).toUpperCase(), kategorie: m.kategorie || "", hersteller: m.hersteller || "", modell: m.modell || "",
+        seriennr: m.seriennr || "", antrieb: m.antrieb || "", kauf: m.kauf || "", groesse: m.groesse || "", fahrzeug: zuordnung[m.fahrzeugId] || "",
+        status: STATUS.includes(m.status) ? m.status : "Einsatzbereit", pruefLetzte: m.pruefLetzte || "", pruefNaechste: m.pruefNaechste || "", notiz: m.notiz || "", altId: m.id });
+      nm++;
+    } catch (err) { fehlerListe.push(m.inventar); }
+  }
+  for (const v of (d.verlauf || []).slice().reverse()) {
+    try { await pb.collection("verlauf").create({ zeit: v.zeit, inventar: v.inventar, kategorie: v.kategorie, art: v.von === "neu erfasst" ? "neu erfasst" : "umgesetzt", von: v.von === "neu erfasst" ? "" : v.von, nach: v.nach, wer: v.wer }); nv++; } catch (_) {}
+  }
+  await laden(); zeigen();
+  alert(`Übernommen: ${nf} Fahrzeuge, ${nm} Maschinen, ${nv} Verlauf-Einträge.` + (fehlerListe.length ? `\n\nNicht übernommen: ${fehlerListe.join(", ")}` : ""));
+});
+function datei(name, inhalt, typ) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([inhalt], { type: typ })); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function stempel() { const d = new Date(), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
+function exportCSV() {
+  const z = [["Fahrzeug", "Bezeichnung", "TÜV", "SP", "Farbe", "Inventar-Nr.", "Gerät", "Hersteller", "Modell", "Seriennummer", "Antrieb", "Größe", "Baujahr / Kauf", "Status", "Defekt", "Letzte Prüfung", "Nächste Prüfung", "Notiz"]];
+  for (const f of sortFz().concat([{ id: "", kennzeichen: "Lager / Werkstatt" }])) for (const m of D.ma.filter(m => (m.fahrzeug || "") === f.id))
+    z.push([f.kennzeichen, f.bezeichnung, monatDE(f.tuev), f.typ === "Hubarbeitsbühne" ? monatDE(f.sp) : "", f.farbname, m.inventar, m.kategorie, m.hersteller, m.modell, m.seriennr, m.antrieb, m.groesse, m.kauf, m.status, m.defektNotiz, datumDE(m.pruefLetzte), datumDE(m.pruefNaechste), m.notiz]);
+  const csv = z.map(r => r.map(v => { v = String(v ?? "").replace(/\r?\n/g, " "); return /[;"]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }).join(";")).join("\r\n");
+  datei(`Fahrzeugliste_Maschinen_${stempel()}.csv`, "\ufeff" + csv, "text/csv;charset=utf-8");
+}
+function exportJSON() {
+  const daten = { format: "baumpflege-maschinen", version: 1, firma: "", gesichert: new Date().toISOString(),
+    fahrzeuge: D.fz.map(f => ({ id: f.id, kennzeichen: f.kennzeichen, kuerzel: f.kuerzel, bezeichnung: f.bezeichnung, typ: f.typ, fahrer: f.fahrer, tuev: f.tuev, sp: f.sp, farbe: f.farbe, farbname: f.farbname, notiz: f.notiz,
+      ersatzteile: D.et.filter(e => e.fahrzeug === f.id).map(e => ({ bezeichnung: e.bezeichnung, artikelnr: e.artikelnr, hersteller: e.hersteller, menge: e.menge, notiz: e.notiz })) })),
+    maschinen: D.ma.map(m => ({ id: m.id, inventar: m.inventar, kategorie: m.kategorie, hersteller: m.hersteller, modell: m.modell, seriennr: m.seriennr, antrieb: m.antrieb, kauf: m.kauf,
+      groesse: m.groesse, fahrzeugId: m.fahrzeug || "lager", status: m.status, pruefLetzte: m.pruefLetzte, pruefNaechste: m.pruefNaechste, notiz: [m.notiz, m.defektNotiz ? "Defekt: " + m.defektNotiz : ""].filter(Boolean).join(" · "), geaendert: m.updated })),
+    verlauf: D.vl.map(v => ({ zeit: v.zeit || v.created, inventar: v.inventar, kategorie: v.kategorie, von: v.art === "neu erfasst" ? "neu erfasst" : v.von, nach: v.nach, wer: v.wer })) };
+  datei(`Sicherung_Maschinen_${stempel()}.json`, JSON.stringify(daten, null, 2), "application/json");
+}
+function drucken(nur) {
+  const datum = new Date().toLocaleDateString("de-DE");
+  const liste = (nur === undefined ? sortFz().map(f => f.id).concat([""]) : [nur]);
+  $("druck").innerHTML = liste.map(id => {
+    const f = fzVon(id), ms = maVon(id);
+    return `<div class="druck-fz" style="page-break-after:always"><h2>${punkt(id)}${f ? esc(f.kennzeichen) + (f.bezeichnung ? " – " + esc(f.bezeichnung) : "") : "Lager / Werkstatt"}</h2>
+      <div class="meta">Bischof Baumpflege GmbH · Geräteliste${f && f.tuev ? " · TÜV " + monatDE(f.tuev) : ""}${f && f.typ === "Hubarbeitsbühne" && f.sp ? " · SP " + monatDE(f.sp) : ""}${f && f.farbname ? " · Farbe " + esc(f.farbname) : ""} · Stand ${datum} · ${ms.length} Geräte</div>
+      <table><thead><tr><th>✓</th><th>Inv.-Nr.</th><th>Gerät</th><th>Hersteller / Modell</th><th>Serien-Nr.</th><th>Status</th></tr></thead><tbody>
+      ${ms.map(m => `<tr><td>☐</td><td><b>${esc(m.inventar)}</b></td><td>${esc(m.kategorie)}</td><td>${esc([m.hersteller, m.modell, m.groesse].filter(Boolean).join(" "))}</td><td>${esc(m.seriennr)}</td><td>${esc(m.status)}</td></tr>`).join("") || `<tr><td colspan="6">Keine Geräte.</td></tr>`}</tbody></table>
+      <div class="unterschrift"><div>Datum</div><div>Geprüft von</div><div>Unterschrift</div></div></div>`;
+  }).join("");
+  window.print();
+}
+
+start();
+</script>
+</body>
+</html>

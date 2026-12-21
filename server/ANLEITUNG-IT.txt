@@ -1,0 +1,81 @@
+GERÄTEVERWALTUNG BISCHOF BAUMPFLEGE – EINRICHTUNG AUF DEM FIRMENSERVER
+=====================================================================
+
+Was ist das?
+- Ein einziges Programm (pocketbase.exe, PocketBase 0.40.6, Open Source, MIT-Lizenz).
+  Es enthält Datenbank (SQLite), Anmeldung, Berechtigungen und die Web-App.
+- Kein IIS, kein SQL-Server, keine Installation nötig. Braucht ca. 50 MB RAM.
+- Daten liegen im Unterordner pb_data (wird beim ersten Start angelegt).
+
+Inhalt des Ordners
+- pocketbase.exe ........ Server
+- pb_public\ ............ die App (HTML)
+- pb_migrations\ ........ Datenbank-Aufbau und Berechtigungen (wird automatisch angewendet)
+- pb_hooks\ ............. Server-Regeln (Verlauf, erster Benutzer = Admin)
+- start.bat ............. Start im Firmennetz (Port 8090, ohne HTTPS)
+- start-mit-https.bat ... Start mit eigener Adresse + automatischem HTTPS-Zertifikat
+
+1. EINRICHTEN (ca. 15 Minuten)
+------------------------------
+a) Ordner nach z. B. C:\Geraeteverwaltung kopieren.
+b) Admin-Zugang für das Server-Dashboard anlegen (nur IT, nicht die App-Benutzer):
+     cd C:\Geraeteverwaltung
+     pocketbase.exe superuser upsert it@EURE-DOMAIN.de SICHERES-PASSWORT
+c) start.bat ausführen, im Browser am Server öffnen: http://localhost:8090
+   Dashboard für die IT: http://localhost:8090/_/
+
+   WICHTIG: Der ERSTE Benutzer, der sich in der App registriert, wird automatisch Admin.
+   Herr Bischof sollte sich deshalb sofort nach dem ersten Start registrieren,
+   BEVOR der Server aus dem Internet erreichbar ist.
+   (Rolle lässt sich sonst im Dashboard unter Collections > users > Feld "rolle" ändern.)
+
+2. ERREICHBAR VON UNTERWEGS (Handys im Mobilfunknetz)
+-----------------------------------------------------
+Variante A – eingebaut, am einfachsten:
+  1. DNS: Subdomain anlegen, z. B. geraete.EURE-DOMAIN.de -> A-Record auf die feste
+     öffentliche IP eures Anschlusses (ohne feste IP: DynDNS).
+  2. Router/Firewall: Port 80 und 443 (TCP) auf diesen Server weiterleiten.
+  3. Windows-Firewall: eingehend TCP 80 und 443 für pocketbase.exe erlauben.
+  4. In start-mit-https.bat die Adresse eintragen und diese statt start.bat verwenden.
+     Das Zertifikat (Let's Encrypt) holt und erneuert PocketBase selbst. Port 80 muss
+     dafür offen bleiben.
+
+Variante B – vorhandener Reverse Proxy (IIS ARR, nginx, Sophos, …):
+  - start.bat behalten (Port 8090), Proxy leitet https://geraete.… -> http://SERVER:8090
+  - Für die Live-Aktualisierung (Server-Sent Events) Antwort-Pufferung abschalten
+    und lange Verbindungen (Timeout >= 5 Min) zulassen.
+
+Nur Firmennetz: start.bat, Windows-Firewall TCP 8090 freigeben, App unter
+http://SERVERNAME:8090 öffnen. (Ohne HTTPS geht "Zum Home-Bildschirm" am iPhone trotzdem.)
+
+3. AUTOMATISCH STARTEN
+----------------------
+Aufgabenplanung > Aufgabe erstellen:
+  - Name: Geraeteverwaltung
+  - "Unabhängig von der Benutzeranmeldung ausführen", "Mit höchsten Privilegien"
+  - Trigger: Beim Start
+  - Aktion: Programm starten: C:\Geraeteverwaltung\start-mit-https.bat (bzw. start.bat)
+            Starten in: C:\Geraeteverwaltung
+  - Einstellungen: "Aufgabe beenden, falls länger als" AUS; bei Fehler alle 1 Min. neu starten
+(Alternativ als Dienst mit NSSM.)
+
+4. DATENSICHERUNG
+-----------------
+- Dashboard /_/ > Settings > Backups: automatisches Backup aktivieren,
+  z. B. Cron "0 3 * * *", 14 behalten. Liegt dann in pb_data\backups.
+- Zusätzlich den Ordner C:\Geraeteverwaltung\pb_data in die normale Firmensicherung.
+- Wiederherstellen: im Dashboard unter Backups, oder Dienst stoppen und pb_data zurückspielen.
+
+5. SICHERHEIT
+-------------
+- Dashboard > Settings > Rate limits: aktivieren (Schutz gegen Passwort-Raten).
+- Neue Benutzer können sich registrieren, sehen aber NICHTS, bis der Admin in der App
+  eine Rolle vergibt. Alle Rechte werden auf dem Server geprüft, nicht nur in der App.
+- Optional: Dashboard > Settings > Mail settings (SMTP) eintragen, dann funktioniert
+  "Passwort vergessen" per E-Mail. Ohne SMTP setzt die IT Passwörter im Dashboard
+  unter Collections > users zurück.
+
+6. UPDATE
+---------
+Server beenden, pocketbase.exe durch neue Version ersetzen (vorher Backup),
+pb_public / pb_migrations / pb_hooks bei App-Updates einfach überschreiben, neu starten.

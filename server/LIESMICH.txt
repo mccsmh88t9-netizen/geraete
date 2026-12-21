@@ -1,0 +1,2 @@
+Server-Version (PocketBase 0.40.6).
+Ordner "app" kommt auf dem Server nach pb_public. pocketbase.exe von github.com/pocketbase/pocketbase (v0.40.6) dazulegen.

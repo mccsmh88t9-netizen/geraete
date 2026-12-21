@@ -1,0 +1,30 @@
+GERÄTEVERWALTUNG – SO GEHT'S FÜR DICH
+=====================================
+
+1. ALS ERSTER REGISTRIEREN
+   App öffnen (Adresse bekommst du von der IT) > "Neu registrieren" > Name, E-Mail, Passwort.
+   Der erste Benutzer wird automatisch Admin. Das musst du sein.
+
+2. ALTE DATEN ÜBERNEHMEN
+   Reiter "Daten" > "Alte Daten übernehmen" > deine Sicherungsdatei aus der bisherigen
+   Büro-Seite auswählen (Sicherung_Maschinen_....json). Fahrzeuge, Farben, TÜV, SP,
+   Maschinen und Verlauf werden übernommen.
+
+3. KOLLEGEN FREISCHALTEN
+   Kollegen öffnen die App und tippen auf "Neu registrieren".
+   Danach bei dir: Reiter "Benutzer" > bei der Person die Rolle wählen:
+     Mitarbeiter = umsetzen und Defekt melden
+     Schlosser   = zusätzlich Maschinen anlegen/bearbeiten, Reparatur, Prüfung,
+                   ausmustern, TÜV und SP, Ersatzteile
+     Admin       = alles
+   Wer geht: "entfernen" – der Zugang ist sofort weg.
+
+4. AUFS IPHONE
+   In Safari öffnen > Teilen-Knopf > "Zum Home-Bildschirm". Dann sieht es aus wie eine App.
+
+5. GUT ZU WISSEN
+   - Alle sehen sofort dieselben Daten. Änderungen erscheinen bei allen automatisch.
+   - Jede Umsetzung und jede Defekt-Meldung steht mit Name und Uhrzeit im "Verlauf".
+   - Defekte Geräte stehen oben auf der Startseite als Hinweis.
+   - Die bisherige Webseite und die Handy-Seite funktionieren weiter, sind aber
+     getrennt. Ab dem Umstieg bitte nur noch die neue App benutzen.
